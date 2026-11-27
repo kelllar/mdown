@@ -318,6 +318,7 @@ func (e *Engine) Probe(ctx context.Context, link string) (*Info, error) {
 func (e *Engine) probe(ctx context.Context, link string) (*Info, error) {
 	argv := append(e.ytdlpBase(),
 		"--dump-single-json", "--skip-download", "--flat-playlist",
+		"--playlist-end", strconv.Itoa(MaxPlaylistEntries),
 		"--no-warnings", "--socket-timeout", "20", "--retries", "2", link)
 	timeout := time.Duration(e.cfg.ProbeTimeout) * time.Second
 	env := []string{"XDG_CACHE_HOME=" + e.cacheDir()}
@@ -354,6 +355,11 @@ func (e *Engine) probe(ctx context.Context, link string) (*Info, error) {
 	}
 	return info, nil
 }
+
+// MaxPlaylistEntries caps how many entries of a playlist or channel the
+// picker offers. The page queues them and paces itself against the job rate
+// limit, so a long list costs the server no more than the same links pasted.
+const MaxPlaylistEntries = 200
 
 // ParseInfo turns yt-dlp's JSON into Info. Exported for tests.
 func ParseInfo(raw []byte, link string) (*Info, error) {
@@ -392,7 +398,7 @@ func ParseInfo(raw []byte, link string) (*Info, error) {
 				continue
 			}
 			info.Entries = append(info.Entries, Entry{URL: u, Title: s(entry["title"]), Thumb: thumbOf(entry)})
-			if len(info.Entries) >= 20 {
+			if len(info.Entries) >= MaxPlaylistEntries {
 				break
 			}
 		}

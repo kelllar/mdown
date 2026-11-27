@@ -375,3 +375,117 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 @media (max-width: 360px) {
   .topbar .icon-btn, .topbar .instance-pill, .topbar .sources-toggle { width: 36px; height: 36px; }
 }
+
+/* ============================================================
+   progress: one clean percentage
+   ============================================================ */
+.qitem[data-status="working"] .q-progress,
+.qitem[data-status="downloading"] .q-progress {
+  grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin-top: 10px;
+}
+.q-progress-track { height: 4px; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.q-progress-fill { transition: transform 600ms cubic-bezier(0.22, 0.61, 0.36, 1); }
+.q-progress-pct {
+  min-width: 4ch; color: var(--text); font-size: 0.78rem; font-weight: 600; letter-spacing: -0.01em;
+}
+.q-progress-line { margin-top: 2px; font-size: 0.68rem; }
+/* size unknown: a short segment moves along the track; no fake number */
+.qitem[data-indeterminate="true"] .q-progress-fill {
+  width: 30%; transform: none; opacity: 0.7;
+  animation: q-sweep 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes q-sweep {
+  from { translate: -100% 0; }
+  to   { translate: 340% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qitem[data-indeterminate="true"] .q-progress-fill { animation: none; translate: 0 0; width: 100%; opacity: 0.25; }
+}
+@media (max-width: 720px), (hover: none) and (max-height: 520px) {
+  .mini-track { height: 3px; }
+  .mini-track span { transition: transform 600ms cubic-bezier(0.22, 0.61, 0.36, 1); }
+  .mini-pct { font-size: 0.82rem !important; }
+}
+
+/* ============================================================
+   sources: the whole list and the link under it fit, no scroll
+   ============================================================ */
+.sources-panel { max-height: none; overflow: visible; }
+.sources-panel .source-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 8px; }
+.sources-panel .source-chip { min-height: 36px; gap: 8px; padding: 0 8px; font-size: 12px; }
+.sources-panel .source-mark { width: 20px; height: 20px; border-radius: 6px; }
+.sources-panel .source-mark svg { width: 12px; height: 12px; }
+.sources-panel .sources-note { padding: 0 16px 10px; }
+.sources-panel .sources-more { padding: 12px 16px; }
+@media (max-width: 720px), (hover: none) and (max-height: 520px) {
+  .sources-panel { max-height: none; overflow: visible; }
+  .sources-panel .source-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 6px; }
+  .sources-panel .source-chip { min-height: 38px; gap: 6px; padding: 0 6px; font-size: 11.5px; letter-spacing: -0.01em; }
+  /* the note icon cost "soundcloud" its last letters; the title still says it */
+  .sources-panel .source-tag { display: none; }
+}
+@media (max-width: 360px) {
+  .sources-panel .source-chip { gap: 6px; padding: 0 6px; font-size: 11px; }
+  .sources-panel .source-mark { width: 18px; height: 18px; }
+}
+/* a phone on its side: wider and shorter, so more columns */
+@media (hover: none) and (max-height: 520px) and (min-width: 560px) {
+  .sources-panel .source-chips { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .sources-panel .source-chip { min-height: 32px; }
+}
+
+/* ============================================================
+   phone: calmer home screen
+   ============================================================ */
+@media (max-width: 720px), (hover: none) and (max-height: 520px) {
+  /* the paste control is a word, not a cut-out icon */
+  #paste-btn, #paste-btn[data-state="get"] {
+    width: 92px; height: 40px; padding: 0 12px; border-radius: 10px; gap: 0;
+  }
+  #paste-btn .pb-icons { display: none; }
+  #paste-btn .pb-label { display: inline-block; font-size: 13px; letter-spacing: 0; }
+  #url-input { font-size: 16px; }
+
+  /* the "prefix it" trick is for keyboards; on a phone it is one more box */
+  #composer-note { display: none; }
+
+  /* the three tools: one quiet line of words, not three more boxes */
+  .tool-strip { display: flex; flex-wrap: nowrap; justify-content: center; align-items: center; gap: 4px; margin-top: 16px; }
+  .tool-card, .tool-card:hover {
+    flex: 0 0 auto; min-height: 36px; padding: 0 10px; gap: 6px;
+    border: 0; background: none; box-shadow: none; color: var(--text-3);
+  }
+  .tool-card + .tool-card::before {
+    content: ""; display: block; width: 3px; height: 3px; border-radius: 50%;
+    background: currentColor; opacity: 0.5; margin-right: 10px; margin-left: -10px;
+  }
+  .tool-card-icon { display: none; }
+  .tool-card-body b { font-size: 13px; font-weight: 400; color: var(--text-2); }
+
+  /* recent links: plain words in one row, no pills */
+  .recent-item { border-color: transparent; background: none; padding: 0 8px; }
+
+  /* the header's centre button says what it is */
+  .topbar .sources-toggle { width: auto; padding: 0 12px; gap: 6px; }
+  .topbar .sources-toggle .sources-label { display: inline; font-size: 12px; }
+}
+@media (max-width: 360px) {
+  .topbar .sources-toggle { width: 36px; padding: 0; }
+  .topbar .sources-toggle .sources-label { display: none; }
+  #paste-btn, #paste-btn[data-state="get"] { width: 84px; padding: 0 8px; }
+}
+/* the smallest phones: two columns, so every name is whole */
+@media (max-width: 360px) {
+  .sources-panel .source-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sources-panel .source-chip { min-height: 34px; gap: 8px; padding: 0 8px; font-size: 12px; }
+}
+/* recent links stay on one line: the label goes first, then long hosts shorten */
+@media (max-width: 720px) {
+  .recent-line { flex-wrap: nowrap; min-width: 0; }
+  .recent-item { min-width: 0; flex: 0 1 auto; overflow: hidden; }
+  .recent-item > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .recent-clear { flex: none; margin-left: auto; }
+}
+@media (max-width: 400px) {
+  .recent-label { display: none; }
+}

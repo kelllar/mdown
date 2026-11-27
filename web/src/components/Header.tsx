@@ -96,7 +96,7 @@ const SOURCE_NOTES: Record<string, string> = {
   audiomack: "audio", hearthis: "audio", mixcloud: "audio", soundcloud: "audio", youtube: "4k",
 };
 const FEATURED = ["youtube", "soundcloud", "tiktok", "instagram", "twitter", "facebook", "twitch",
-  "dailymotion", "bilibili", "bluesky", "threads", "tumblr", "mixcloud", "rumble", "odysee", "streamable", "snapchat"];
+  "dailymotion", "bilibili", "bluesky", "threads", "tumblr", "mixcloud", "rumble", "odysee", "streamable", "snapchat", "kick"];
 const REFUSED = new Set(["spotify", "deezer", "tidal", "apple_music", "applemusic"]);
 
 function Sources() {

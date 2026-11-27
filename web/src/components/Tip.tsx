@@ -174,11 +174,14 @@ export function TipNudge() {
   const show = useStore(nudgeStore);
   // the phone's progress bar sits in the same place: a live download goes first
   const busy = useStore(queueStore, (q) => q.items.some((i) => ["queued", "working", "downloading", "ready"].includes(i.status)));
+  // the ten seconds count only while it is on screen: in a batch it waits for
+  // the last download, then shows, instead of timing out unseen
+  const visible = show && !busy;
   useEffect(() => {
-    if (!show) return;
+    if (!visible) return;
     const t = setTimeout(() => nudgeStore.set(false), 10000);
     return () => clearTimeout(t);
-  }, [show]);
+  }, [visible]);
   if (!show || busy || !DONATE.enabled) return null;
   return (
     <div className="tn" role="status">

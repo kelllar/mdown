@@ -57,6 +57,12 @@ export interface QueueItem {
   local?: { tunnels: string[]; type: string; command: string };
   saving?: boolean;
   sharing?: boolean;
+  /** how many times the server said "slow down" for this row */
+  waits?: number;
+  /** when a row held back by the server's limit may start again */
+  waitUntil?: number;
+  /** the highest percentage shown so far, so the number never steps back */
+  peak?: number;
   fresh: number;
 }
 
@@ -102,7 +108,7 @@ function bumpNow(): void {
 
 /* elapsed seconds on a working row keep counting with nothing arriving */
 function ensureTicker(): void {
-  const live = queueStore.get().items.some((i) => i.status === "working" || i.status === "downloading");
+  const live = queueStore.get().items.some((i) => i.status === "working" || i.status === "downloading" || (i.status === "queued" && i.waitUntil));
   if (live && !ticker) ticker = setInterval(bump, 1000);
   else if (!live && ticker) {
     clearInterval(ticker);
@@ -117,7 +123,41 @@ export function getItem(id: string): QueueItem | undefined {
 function setStatus(item: QueueItem, status: ItemStatus, detail?: string): void {
   item.status = status;
   if (detail != null) item.detail = detail;
+  if (status === "queued") item.peak = 0;
   bumpNow();
+}
+
+/** 0 to 9 while the server prepares: fast at first, then slower, never 10 */
+function preparing(item: QueueItem, now: number): number {
+  const seconds = item.started ? Math.max(0, (now - item.started) / 1000) : 0;
+  return 9 * (1 - Math.exp(-seconds / 2.5));
+}
+
+/** one percentage for the whole download, 0 to 100, that never goes back:
+ *  the server preparing the file creeps from 0 to 9, the transfer fills 10
+ *  to 100. null while the size is unknown (the row shows bytes instead). */
+export function progressOf(item: QueueItem, now = Date.now()): number | null {
+  let raw: number | null;
+  switch (item.status) {
+    case "done":
+    case "ready":
+      return 100;
+    case "queued":
+      raw = 0;
+      break;
+    case "working":
+      raw = preparing(item, now);
+      break;
+    case "downloading":
+      // connected but no bytes yet: still the preparing phase
+      raw = item.size ? 10 + 90 * Math.min(1, item.received / item.size) : item.received ? null : preparing(item, now);
+      break;
+    default:
+      return null;
+  }
+  if (raw == null || !Number.isFinite(raw)) return null;
+  item.peak = Math.max(item.peak || 0, raw);
+  return item.peak;
 }
 
 /* ------------------------------------------------------------------ */
@@ -193,7 +233,7 @@ function attachProbe(item: QueueItem, data: ProbeData): void {
   bump();
 }
 
-export function enqueue(url: string, mode?: string): QueueItem {
+export function enqueue(url: string, mode?: string, opts: { probe?: boolean } = {}): QueueItem {
   const detected = detectService(url);
   const item: QueueItem = {
     id: "q" + ++idCounter,
@@ -227,7 +267,7 @@ export function enqueue(url: string, mode?: string): QueueItem {
   queueStore.set((s) => ({ items: [...s.items, item], v: s.v + 1 }));
   const probed = readProbe(probeKey(item.url, item.mode));
   if (probed) attachProbe(item, probed);
-  else if (probeSupported()) {
+  else if (opts.probe !== false && probeSupported()) {
     fetchProbe(item.url, item.mode)
       .then((data) => {
         if (data && getItem(item.id)) attachProbe(item, data);
@@ -239,7 +279,7 @@ export function enqueue(url: string, mode?: string): QueueItem {
 
 /** a file that already is a tunnel or media URL: never POSTed back */
 function enqueueDirect(url: string, filename: string, parent?: QueueItem): QueueItem {
-  const item = enqueue(url);
+  const item = enqueue(url, undefined, { probe: false });
   item.direct = true;
   item.directUrl = url;
   item.filename = filename || "";
@@ -315,8 +355,10 @@ export async function submitUrls(text: string, mode?: string): Promise<void> {
       if (data?.estimate && data.estimate.bytes >= XL_BYTES) big.push({ title: data.title || "", bytes: data.estimate.bytes });
     }
     if (big.length && !(await confirmLarge(big))) return;
-    batch.forEach((url) => {
-      enqueue(url, mode);
+    // a preview (title, size) costs the server a probe each, and it allows a
+    // few dozen every five minutes: a long list previews only its head
+    batch.forEach((url, i) => {
+      enqueue(url, mode, { probe: i < PROBE_AHEAD });
       addHistory(url);
     });
     if (fresh.length > batch.length) toast("Only the first " + batch.length + " links were queued.", "warn");
@@ -333,11 +375,47 @@ export async function submitUrls(text: string, mode?: string): Promise<void> {
 /* network                                                              */
 /* ------------------------------------------------------------------ */
 
+/* the server's rate limit: one hold for the whole queue, so a long list waits
+   once and goes on by itself instead of failing row after row */
+const PROBE_AHEAD = 12;
+const MAX_WAITS = 60;
+let holdUntil = 0;
+let holdTimer: ReturnType<typeof setTimeout> | null = null;
+let holdToldAt = 0;
+
+function holdQueue(item: QueueItem, seconds: number): boolean {
+  if ((item.waits || 0) >= MAX_WAITS) return false;
+  item.waits = (item.waits || 0) + 1;
+  const wait = Math.min(300, Math.max(3, Number.isFinite(seconds) && seconds > 0 ? seconds : 15));
+  holdUntil = Math.max(holdUntil, Date.now() + wait * 1000 + Math.random() * 1500);
+  for (const q of queueStore.get().items) {
+    if (q.status === "queued" && !q.running) q.waitUntil = holdUntil;
+  }
+  item.waitUntil = holdUntil;
+  item.started = 0;
+  item.indeterminate = true;
+  if (Date.now() - holdToldAt > 60_000) {
+    holdToldAt = Date.now();
+    toast("The server's download limit was reached. The rest of the list waits and goes on by itself.", "info");
+  }
+  setStatus(item, "queued", "waiting for the server");
+  return true;
+}
+
 export function pump(): void {
+  const wait = holdUntil - Date.now();
+  if (wait > 0) {
+    if (!holdTimer) holdTimer = setTimeout(() => {
+      holdTimer = null;
+      pump();
+    }, wait + 50);
+    return;
+  }
   const limit = Math.max(1, Math.min(MAX_CONCURRENT, Number(settingsStore.get().concurrency) || 3));
   for (const item of queueStore.get().items) {
     if (active >= limit) return;
     if (item.status === "queued" && !item.running) {
+      item.waitUntil = 0;
       item.running = true;
       active++;
       void runItem(item).finally(() => {
@@ -389,7 +467,11 @@ async function runItem(item: QueueItem): Promise<void> {
     if (!res.ok && !data) throw new Error(`The API answered HTTP ${res.status} without a body.`);
     if (!data || typeof data !== "object") throw new Error("Unexpected response from the API.");
     if (data.status === "error") {
-      handleApiError(item, data.error?.code || "", data.error?.context, data.error?.ref);
+      const code = data.error?.code || "";
+      const context = data.error?.context;
+      if (code === "api.rate_limit" && context?.reason !== "daily_cap" &&
+        holdQueue(item, Number(context?.retry) || Number(res.headers.get("retry-after")))) return;
+      handleApiError(item, code, context, data.error?.ref);
       return;
     }
     switch (data.status) {
@@ -451,8 +533,10 @@ function handleApiError(item: QueueItem, code: string, context?: Record<string, 
        default, so a youtube *video* failure was being told it might be Go+ */
     const audioWanted = item.mode === "audio";
     text = audioWanted
-      ? "This track isn't available to the API. It may be private, region-locked, Go+ only, or the uploader turned off app playback."
-      : "This video isn't available. It may be private, region-locked or age-gated.";
+      ? (item.service === "soundcloud"
+        ? "This track isn't available to the API. It may be private, region-locked, Go+ only, or the uploader turned off app playback."
+        : "This audio isn't available. It may be private, removed, region-locked or age-gated.")
+      : "This video isn't available. It may be private, removed, region-locked or age-gated.";
   }
   if (code === "api.instance.not_ready" && context?.reason === "disk") text = "This instance is out of disk space. Try again later.";
   if (code === "api.rate_limit") {
@@ -641,7 +725,7 @@ function handOffToBrowser(item: QueueItem, note: string): void {
   }
   if (!item.sourceUrl) return setStatus(item, "ready", note + ", no direct link");
   clickDownload(item.sourceUrl, item.filename);
-  setStatus(item, "done", "saved · " + SAVED_WHERE);
+  setStatus(item, "done", "saved");
   tellWhereItWent();
   noteSaved();
 }
@@ -651,13 +735,63 @@ export function saveBlob(item: QueueItem): void {
   item.saving = true;
   setTimeout(() => (item.saving = false), 900);
   clickDownload(item.blobUrl, item.filename);
-  setStatus(item, "done", "saved · " + SAVED_WHERE);
+  setStatus(item, "done", "saved");
   tellWhereItWent();
   noteSaved();
+  trimSavedBlobs();
+}
+
+/* a long list would otherwise keep every saved file in the tab's memory until
+   it crashes: past this much, the oldest saved files let go of their copy
+   (they are on disk already; "save" then fetches the link again) */
+const KEEP_SAVED_BYTES = 768 * 1024 * 1024;
+function trimSavedBlobs(): void {
+  const saved = queueStore.get().items.filter((i) => i.status === "done" && i.blob);
+  let kept = saved.reduce((t, i) => t + (i.blob?.size || 0), 0);
+  for (const item of saved) {
+    if (kept <= KEEP_SAVED_BYTES) break;
+    kept -= item.blob?.size || 0;
+    if (item.blobUrl) URL.revokeObjectURL(item.blobUrl);
+    item.blob = null;
+    item.blobUrl = "";
+  }
 }
 
 export function openSource(item: QueueItem): void {
-  if (item.sourceUrl) clickDownload(item.sourceUrl, item.filename);
+  if (!item.sourceUrl) return;
+  clickDownload(item.sourceUrl, item.filename);
+  if (item.status === "ready") {
+    setStatus(item, "done", "saved");
+    noteSaved();
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* the whole list at once                                               */
+/* ------------------------------------------------------------------ */
+
+export function saveAllReady(): void {
+  const ready = queueStore.get().items.filter((i) => i.status === "ready");
+  ready.forEach((item, n) => setTimeout(() => (item.blob ? saveBlob(item) : openSource(item)), n * 250));
+}
+
+export function retryFailed(): void {
+  const failed = queueStore.get().items.filter((i) => i.status === "error" || i.status === "cancelled");
+  if (!failed.length) return;
+  failed.forEach((item) => {
+    Object.assign(item, { error: "", ref: "", received: 0, speed: 0, indeterminate: true, filename: "", started: 0, waits: 0 });
+    item.status = "queued";
+    item.detail = "queued";
+  });
+  pump();
+}
+
+export function cancelAll(): void {
+  queueStore.get().items
+    .filter((i) => ["queued", "working", "downloading"].includes(i.status))
+    .forEach((item) => cancelItem(item));
+  holdUntil = 0;
+  bumpNow();
 }
 
 export async function shareItem(item: QueueItem, silentFallback = false): Promise<boolean> {
@@ -670,6 +804,7 @@ export async function shareItem(item: QueueItem, silentFallback = false): Promis
       try {
         await navigator.share({ files: [file], title: item.filename });
         setStatus(item, "done", "shared");
+        noteSaved();
         return true;
       } catch (err) {
         if (isAbort(err)) return true;
@@ -769,8 +904,11 @@ export function confirmPicker(item: QueueItem, picked: number[], withAudio: bool
     const url = resolveUrl(entry.url, apiEndpoint());
     if (!url) return;
     if (entry.type === "link") {
-      enqueue(url, item.mode);
-      addHistory(url);
+      // a playlist entry already has its title and cover: no probe per row,
+      // and the recent list keeps the playlist, not fifty of its videos
+      const row = enqueue(url, item.mode, { probe: false });
+      if (!row.previewTitle && entry.name) row.previewTitle = entry.name.trim();
+      if (!row.thumb && entry.thumb) row.thumb = resolveUrl(entry.thumb, apiEndpoint()) || "";
       return;
     }
     enqueueDirect(url, (item.host || "media") + "-" + (index + 1) + "-" + (entry.type || "item"), item);
@@ -819,7 +957,9 @@ export function queueSummary(items: QueueItem[]) {
   const bytes = saved.reduce((t, i) => t + (i.size || 0), 0);
   const stats = [saved.length ? saved.length + " saved" : "", bytes ? formatBytes(bytes) : "", failed ? failed + " failed" : ""]
     .filter(Boolean).join(" · ");
-  return { live, ready, focus: live || ready, activeCount, finished, stats };
+  const readyCount = items.filter((i) => i.status === "ready").length;
+  const waiting = items.some((i) => i.status === "queued" && !!i.waitUntil && i.waitUntil > Date.now());
+  return { live, ready, focus: live || ready, activeCount, finished, stats, readyCount, failed, waiting };
 }
 
 export function reportable(item: QueueItem): boolean {

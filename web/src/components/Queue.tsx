@@ -2,8 +2,8 @@ import { Fragment, memo } from "react";
 import { ICONS } from "../status-icons";
 import { markFor, marksStore } from "../service-marks";
 import {
-  cancelItem, clearFinished, FINISHED, modalStore, openSource, queueStore, queueSummary, removeItem, reportable,
-  retryItem, saveBlob, shareItem, switchToAlternative, type QueueItem,
+  cancelAll, cancelItem, clearFinished, progressOf, FINISHED, modalStore, openSource, queueStore, queueSummary, removeItem, reportable,
+  retryFailed, retryItem, saveAllReady, saveBlob, shareItem, switchToAlternative, type QueueItem,
 } from "../queue";
 import { settingsStore, setPanel, toast, useStore } from "../store";
 import { clockTime, copyText, cx, etaText, formatBytes } from "../util";
@@ -58,6 +58,8 @@ function metaFor(item: QueueItem): { text: string; err: boolean }[] {
   add(MODE_NAMES[item.mode] || item.mode);
   if (item.status === "downloading") {
     if (item.duration) add(clockTime(item.duration));
+  } else if (item.status === "queued" && item.waitUntil && item.waitUntil > Date.now()) {
+    add("waiting for the server · " + Math.max(1, Math.ceil((item.waitUntil - Date.now()) / 1000)) + "s");
   } else if (item.error) {
     add(item.error, true);
   } else if (item.detail) {
@@ -79,22 +81,25 @@ function Btn({ label, onClick, children, className }: { label: string; onClick: 
 }
 
 const Row = memo(function Row({ item }: { item: QueueItem; v: number }) {
-  const pct = item.status === "done" || item.status === "ready" ? 100 : item.size ? Math.min(100, (item.received / item.size) * 100) : 0;
-  let pctText = "";
+  const progress = progressOf(item);
+  const pct = progress ?? 0;
+  const pctText = progress == null ? "" : Math.min(100, Math.floor(progress)) + "%";
   let bytesText = "";
   let rateText = "";
   if (item.status === "downloading") {
     if (item.size) {
-      pctText = Math.min(100, Math.floor(pct)) + "%";
-      bytesText = formatBytes(item.received) + " / " + formatBytes(item.size);
+      bytesText = formatBytes(item.received) + " of " + formatBytes(item.size);
       const left = item.speed && item.size > item.received ? etaText((item.size - item.received) / item.speed) : "";
       rateText = [item.speed ? formatBytes(item.speed) + "/s" : "", left].filter(Boolean).join(" · ");
+    } else if (!item.received) {
+      bytesText = "preparing the file";
+      rateText = item.started ? Math.max(1, Math.round((Date.now() - item.started) / 1000)) + "s" : "";
     } else {
-      bytesText = formatBytes(item.received) || "receiving";
-      rateText = item.speed ? formatBytes(item.speed) + "/s" : "size unknown";
+      bytesText = formatBytes(item.received) + " so far";
+      rateText = item.speed ? formatBytes(item.speed) + "/s" : "";
     }
   } else if (item.status === "working") {
-    bytesText = item.detail || "requesting";
+    bytesText = item.detail === "requesting" || !item.detail ? "preparing the file" : item.detail;
     rateText = item.started ? Math.max(1, Math.round((Date.now() - item.started) / 1000)) + "s" : "";
   }
   const meta = metaFor(item);
@@ -102,7 +107,7 @@ const Row = memo(function Row({ item }: { item: QueueItem; v: number }) {
   const canShare = typeof navigator !== "undefined" && !!navigator.share;
   return (
     <div className={cx("qitem", Date.now() - item.fresh < 400 && "is-new")} data-status={item.status}
-      data-indeterminate={item.indeterminate ? "true" : "false"} id={item.id}>
+      data-indeterminate={progress == null ? "true" : "false"} id={item.id}>
       <div className="q-icon" aria-hidden="true" hidden={!!item.thumb} dangerouslySetInnerHTML={{ __html: iconFor(item) }} />
       <div className="q-thumb" aria-hidden="true" hidden={!item.thumb}
         style={item.thumb ? { backgroundImage: "url(" + JSON.stringify(item.thumb) + ")" } : undefined} />
@@ -139,7 +144,7 @@ const Row = memo(function Row({ item }: { item: QueueItem; v: number }) {
         {finished && item.blob && canShare && (
           <Btn label="Share" onClick={() => void shareItem(item)}><IconShare /></Btn>
         )}
-        {item.status === "ready" && !item.blob && item.sourceUrl && (
+        {finished && !item.blob && item.sourceUrl && (
           <Btn label="Save from the link" onClick={() => openSource(item)}><IconOpen /></Btn>
         )}
         {(item.status === "local" || item.status === "picker") && (
@@ -186,9 +191,11 @@ export function QueueList() {
 
 export function QueuePanelHead() {
   const { items } = useStore(queueStore);
-  const { stats } = queueSummary(items);
+  const { stats, activeCount, readyCount, failed } = queueSummary(items);
   const canClear = items.some((i) => FINISHED.includes(i.status));
+  const batch = readyCount > 1 || failed > 0 || activeCount > 1;
   return (
+    <>
     <div className="dock-head">
       <span className="section-label">
         downloads <span className="count" id="queue-count" hidden={!items.length}>{items.length}</span>
@@ -201,28 +208,41 @@ export function QueuePanelHead() {
         </button>
       </span>
     </div>
+    {batch && (
+      <div className="dock-batch" role="group" aria-label="the whole list">
+        {readyCount > 1 && <button type="button" className="ghost-btn small" onClick={saveAllReady} title="save every finished file"><IconSave /><span>save all {readyCount}</span></button>}
+        {failed > 0 && <button type="button" className="ghost-btn small" onClick={retryFailed} title="retry every failed download"><IconRetry /><span>retry {failed} failed</span></button>}
+        {activeCount > 1 && <button type="button" className="ghost-btn small" onClick={cancelAll} title="stop every download in the list"><IconClose /><span>stop all {activeCount}</span></button>}
+      </div>
+    )}
+    </>
   );
 }
 
 /** the phone's one-line summary of the download in flight */
 export function MiniDock({ hidden }: { hidden: boolean }) {
   const { items } = useStore(queueStore);
-  const { live, focus } = queueSummary(items);
+  const { live, focus, activeCount, readyCount } = queueSummary(items);
   if (!focus || hidden) return null;
   const title = focus.filename || focus.previewTitle || focus.host || "download";
-  const pct = live && live.size ? Math.min(100, Math.round((live.received / live.size) * 100)) : 0;
+  const progress = live ? progressOf(live) : null;
+  const pct = progress == null ? 0 : Math.min(100, Math.floor(progress));
   let meta = "";
   let eta = "";
   if (live) {
-    meta = live.size ? formatBytes(live.received) + " / " + formatBytes(live.size) : live.detail || "starting";
+    meta = live.size ? formatBytes(live.received) + " of " + formatBytes(live.size)
+      : live.status === "working" || !live.received ? "preparing the file"
+      : live.received ? formatBytes(live.received) : live.detail || "starting";
+    if (activeCount > 1) meta += " · " + activeCount + " left";
     const done = live.size && live.received >= live.size;
     eta = (!done && live.speed && live.size > live.received ? etaText((live.size - live.received) / live.speed) : "") ||
       (!done && live.speed ? formatBytes(live.speed) + "/s" : "");
   } else {
-    meta = formatBytes(focus.size) + " · ready";
-    eta = "tap to save";
+    meta = readyCount > 1 ? readyCount + " files ready" : formatBytes(focus.size) + " · ready";
+    eta = readyCount > 1 ? "tap to save all" : "tap to save";
   }
   const onClick = () => {
+    if (focus.status === "ready" && readyCount > 1) return saveAllReady();
     if (focus.status === "ready") {
       if (settingsStore.get().savingMethod === "share" && focus.blob) {
         void shareItem(focus, true).then((shared) => !shared && saveBlob(focus));
@@ -234,14 +254,14 @@ export function MiniDock({ hidden }: { hidden: boolean }) {
   };
   return (
     <button type="button" className="mini-dock" id="mini-dock" aria-label="open downloads" data-state={live ? "live" : "ready"}
-      data-live={live && live.size ? "true" : "false"} onClick={onClick}>
+      data-live={live && progress != null ? "true" : "false"} onClick={onClick}>
       <span className="mini-icon" aria-hidden="true">
         <svg className="mini-live" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v10" /><path d="m7.5 9.5 4.5 4.5 4.5-4.5" /><path d="M5 19h14" /></svg>
         <svg className="mini-ready" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
       </span>
       <span className="mini-body">
-        <span className="mini-line"><b id="mini-title">{title.length > 32 ? title.slice(0, 31) + "…" : title}</b><span className="mini-pct">{live && live.size ? pct + "%" : ""}</span></span>
-        <span className="mini-track"><span style={{ transform: `scaleX(${live ? (live.size ? pct / 100 : 0.12) : 1})` }} /></span>
+        <span className="mini-line"><b id="mini-title">{title.length > 32 ? title.slice(0, 31) + "…" : title}</b><span className="mini-pct">{live && progress != null ? pct + "%" : ""}</span></span>
+        <span className="mini-track"><span style={{ transform: `scaleX(${live ? (progress != null ? Math.max(0.02, progress / 100) : 1) : 1})` }} /></span>
         <span className="mini-line mini-sub"><span>{meta}</span><span>{eta}</span></span>
       </span>
       <span className="mini-go" aria-hidden="true">

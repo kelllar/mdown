@@ -104,7 +104,7 @@ func (s *Server) Background(ctx context.Context) {
 	go func() {
 		t := time.NewTicker(time.Minute)
 		defer t.Stop()
-		sample := func() { s.uptime.Record(s.selfCheck(ctx)) }
+		sample := func() { s.uptime.RecordTimed(s.selfCheck(ctx)) }
 		sample()
 		for {
 			select {
@@ -121,31 +121,33 @@ func (s *Server) Background(ctx context.Context) {
 // visitor's browser would, so a dead proxy, an expired certificate or broken
 // DNS counts as down, not only a missing ffmpeg. A local-only instance (plain
 // http API_URL) checks its tools and disk instead.
-func (s *Server) selfCheck(ctx context.Context) bool {
+// The second value is how long the public check took, in milliseconds.
+func (s *Server) selfCheck(ctx context.Context) (bool, int) {
 	tools := s.readTools()
 	local := tools["yt-dlp"] && tools["ffmpeg"] && tools["ffprobe"] && s.jobs.freeBytes() >= s.cfg.MinFreeBytes
 	if !local || !strings.HasPrefix(s.cfg.APIURL, "https://") {
-		return local
+		return local, 0
 	}
+	started := time.Now()
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(s.cfg.APIURL, "/")+"/health", nil)
 	if err != nil {
-		return false
+		return false, 0
 	}
 	req.Header.Set("Accept", "application/json")
 	res, err := selfClient.Do(req)
 	if err != nil {
 		log.Printf("uptime: public check failed: %s", RedactLog(err.Error()))
-		return false
+		return false, 0
 	}
 	defer res.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 64*1024))
 	if res.StatusCode != http.StatusOK {
 		log.Printf("uptime: public check answered %d", res.StatusCode)
-		return false
+		return false, 0
 	}
-	return true
+	return true, max(1, int(time.Since(started).Milliseconds()))
 }
 
 var selfClient = &http.Client{Timeout: 10 * time.Second}

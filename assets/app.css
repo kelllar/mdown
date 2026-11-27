@@ -1866,6 +1866,19 @@ body[data-view="clean"] .nav-download { display: inline-flex; }
 .uptime-bar[data-ok="false"] { background: color-mix(in srgb, var(--err) 80%, transparent); }
 .uptime-bar[data-ok="unknown"] { background: var(--surface-3); }
 .uptime-bar[data-live="true"] { background: color-mix(in srgb, var(--ok) 100%, transparent); }
+.uptime-axis {
+  display: flex; justify-content: space-between; margin-top: 4px;
+  color: var(--text-3); font-family: var(--mono); font-size: 0.6rem; opacity: 0.8;
+}
+.uptime-fine { margin-top: 16px; }
+.uptime-meta:not(:empty)::before { content: "· "; }
+@media (max-width: 520px) { .uptime-meta:not(:empty)::before { content: none; } .uptime-head .uptime-meta { flex-basis: 100%; } }
+.uptime-meta[data-tone="warn"] { color: var(--warn); }
+.uptime-meta[data-tone="err"] { color: var(--err); }
+/* 96 ticks: thinner, closer, a little shorter than the days above */
+.uptime-strip-fine { gap: 2px; height: 20px; }
+.uptime-strip-fine .uptime-bar { max-width: 8px; border-radius: 1px; }
+@media (max-width: 520px) { .uptime-strip-fine { gap: 1px; } }
 .uptime-live {
   margin-left: auto; display: inline-flex; align-items: center; gap: 5px;
   font-family: var(--mono); font-size: 0.65rem; color: var(--text-3);

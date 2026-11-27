@@ -277,6 +277,7 @@ type Uptime struct {
 	keepDays int
 	mu       sync.Mutex
 	data     map[string][2]int
+	recent   []uptimeSample // the last day, one per minute, oldest first
 	lastAt   float64
 	lastSave time.Time
 	now      func() time.Time
@@ -285,6 +286,20 @@ type Uptime struct {
 // a sample is taken every 60 s; more than 100 s between two means at least
 // one minute nobody measured, and that minute counts as down
 const uptimeGap = 100 * time.Second
+
+// the status page's fine strip: the last 24 hours in 15-minute ticks
+const (
+	recentKeep   = 24 * time.Hour
+	recentBucket = 15 * time.Minute
+)
+
+// uptimeSample is one minute's check: when, whether it answered, and how
+// long the answer took (0 when it did not, or for a local-only instance).
+type uptimeSample struct {
+	At int64 // unix seconds
+	OK bool
+	Ms int
+}
 
 func NewUptime(path string) *Uptime {
 	u := &Uptime{path: path, keepDays: 35, data: map[string][2]int{}, now: time.Now}
@@ -306,6 +321,15 @@ func (u *Uptime) load() {
 			_ = json.Unmarshal(v, &u.lastAt)
 			continue
 		}
+		if k == "_recent" {
+			var rows [][3]int64
+			if json.Unmarshal(v, &rows) == nil {
+				for _, r := range rows {
+					u.recent = append(u.recent, uptimeSample{At: r[0], OK: r[1] == 1, Ms: int(r[2])})
+				}
+			}
+			continue
+		}
 		var pair []int
 		if json.Unmarshal(v, &pair) == nil && len(pair) == 2 {
 			u.data[k] = [2]int{pair[0], pair[1]}
@@ -319,6 +343,15 @@ func (u *Uptime) saveLocked() {
 		payload[k] = []int{v[0], v[1]}
 	}
 	payload["_at"] = u.lastAt
+	rows := make([][3]int64, 0, len(u.recent))
+	for _, r := range u.recent {
+		ok := int64(0)
+		if r.OK {
+			ok = 1
+		}
+		rows = append(rows, [3]int64{r.At, ok, int64(r.Ms)})
+	}
+	payload["_recent"] = rows
 	body, _ := json.Marshal(payload)
 	_ = os.MkdirAll(filepath.Dir(u.path), 0o700)
 	tmp := u.path + ".tmp"
@@ -348,7 +381,10 @@ func (u *Uptime) fillGapLocked(now time.Time) int {
 	return missed
 }
 
-func (u *Uptime) Record(ok bool) {
+func (u *Uptime) Record(ok bool) { u.RecordTimed(ok, 0) }
+
+// RecordTimed is Record with the check's response time in milliseconds.
+func (u *Uptime) RecordTimed(ok bool, ms int) {
 	now := u.now()
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -361,6 +397,14 @@ func (u *Uptime) Record(ok bool) {
 	}
 	u.data[d] = p
 	u.lastAt = float64(now.UnixNano()) / 1e9
+	u.recent = append(u.recent, uptimeSample{At: now.Unix(), OK: ok, Ms: ms})
+	drop := 0
+	for drop < len(u.recent) && now.Unix()-u.recent[drop].At > int64(recentKeep/time.Second) {
+		drop++
+	}
+	if drop > 0 {
+		u.recent = append(u.recent[:0], u.recent[drop:]...)
+	}
 	cutoff := dayOf(now.Add(-time.Duration(u.keepDays) * 24 * time.Hour))
 	for k := range u.data {
 		if k < cutoff {
@@ -385,6 +429,7 @@ func (u *Uptime) Summary(days int) map[string]any {
 		data[k] = v
 	}
 	lastAt := u.lastAt
+	recent := append([]uptimeSample(nil), u.recent...)
 	u.mu.Unlock()
 	now := u.now()
 	out := make([]map[string]any, 0, days)
@@ -412,7 +457,79 @@ func (u *Uptime) Summary(days int) map[string]any {
 		last = int64(lastAt)
 	}
 	return map[string]any{"days": out, "checks": all, "up": up, "uptime": pct,
-		"since": since, "lastSampleAt": last}
+		"since": since, "lastSampleAt": last, "recent": recentBuckets(recent, now)}
+}
+
+// recentBuckets folds the last day of minute samples into 15-minute ticks.
+// A tick reports the checks it got, how many answered, the median response
+// time, and the minutes nobody measured after the first sample (counted as
+// down, like the daily totals). Ticks before the first sample are null: the
+// server was not running yet, which is not the same as down.
+func recentBuckets(samples []uptimeSample, now time.Time) map[string]any {
+	step := int64(recentBucket / time.Second)
+	end := now.Unix() - now.Unix()%step + step // end of the current tick
+	n := int(int64(recentKeep/time.Second) / step)
+	start := end - int64(n)*step
+	first := int64(0)
+	if len(samples) > 0 {
+		first = samples[0].At
+	}
+	ticks := make([]any, n)
+	times := make([][]int, n)
+	counts := make([][2]int, n)
+	for _, sm := range samples {
+		i := int((sm.At - start) / step)
+		if i < 0 || i >= n {
+			continue
+		}
+		counts[i][1]++
+		if sm.OK {
+			counts[i][0]++
+			if sm.Ms > 0 {
+				times[i] = append(times[i], sm.Ms)
+			}
+		}
+	}
+	var msAll []int
+	for i := 0; i < n; i++ {
+		from := start + int64(i)*step
+		to := from + step
+		if first == 0 || to <= first {
+			ticks[i] = nil
+			continue
+		}
+		// minutes this tick should have had: from the first sample (or the
+		// tick's start) to now (or the tick's end)
+		lo, hi := from, to
+		if first > lo {
+			lo = first
+		}
+		if now.Unix() < hi {
+			hi = now.Unix()
+		}
+		expected := int((hi - lo + 59) / 60)
+		missed := expected - counts[i][1]
+		if missed < 0 {
+			missed = 0
+		}
+		var ms any
+		if len(times[i]) > 0 {
+			sort.Ints(times[i])
+			ms = times[i][len(times[i])/2]
+			msAll = append(msAll, times[i]...)
+		}
+		ticks[i] = map[string]any{"at": from, "up": counts[i][0], "total": counts[i][1] + missed, "ms": ms}
+	}
+	var median any
+	if len(msAll) > 0 {
+		sort.Ints(msAll)
+		median = msAll[len(msAll)/2]
+	}
+	var lastMs any
+	if len(samples) > 0 && samples[len(samples)-1].Ms > 0 {
+		lastMs = samples[len(samples)-1].Ms
+	}
+	return map[string]any{"minutes": int(step / 60), "ticks": ticks, "medianMs": median, "lastMs": lastMs}
 }
 
 // sortedKeys is used by tests and the sweeper for a stable order.

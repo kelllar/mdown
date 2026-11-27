@@ -184,6 +184,7 @@ export function filenameFromDisposition(disposition: string): string {
 
 export function isIOS(userAgent: string, platform: string, maxTouchPoints: number): boolean {
   if (/iP(hone|ad|od)/.test(userAgent || "")) return true;
+  if (/Android/i.test(userAgent || "")) return false;
   return (platform || "") === "MacIntel" && (maxTouchPoints || 0) > 1;
 }
 

@@ -40,7 +40,7 @@
     if (themeMeta) themeMeta.setAttribute("content", pick === "light" ? "#f6f6f7" : "#0a0a0b");
     } catch (e) {}
 </script>
-<link rel="stylesheet" href="assets/app.css?v=367">
+<link rel="stylesheet" href="assets/app.css?v=368">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script>
   /* Cloudflare sends frame-ancestors 'none'. This is the belt for a host or
@@ -95,6 +95,15 @@
         </span>
       </div>
       <div class="uptime-strip" id="uptime-strip" aria-hidden="true"></div>
+      <div class="uptime-axis" aria-hidden="true"><span>30 days ago</span><span>today</span></div>
+      <div class="uptime-fine" id="uptime-fine" hidden>
+        <div class="uptime-head">
+          <span class="uptime-pct">last 24 hours</span>
+          <span class="uptime-meta" id="uptime-fine-meta"></span>
+        </div>
+        <div class="uptime-strip uptime-strip-fine" id="uptime-fine-strip" role="img" aria-label="checks over the last 24 hours"></div>
+        <div class="uptime-axis" aria-hidden="true"><span>24h ago</span><span>12h</span><span>now</span></div>
+      </div>
     </div>
 
     <div class="status-actions">
@@ -236,7 +245,7 @@
     shownPct = pct;
 
     $("#uptime-meta").textContent =
-      "· " + history.length + " check" + (history.length === 1 ? "" : "s") +
+      history.length + " check" + (history.length === 1 ? "" : "s") +
       " recorded while this page was open";
 
     const recent = history.slice(-60);
@@ -358,6 +367,59 @@
     });
   }
 
+  /* the fine strip: one tick per 15 minutes for the last day, so a short
+     outage shows up as a gap you can point at instead of a 99.9% day */
+  function hhmm(sec) {
+    const d = new Date(sec * 1000);
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+
+  function drawFineTicks(recent) {
+    const wrap = $("#uptime-fine");
+    const strip = $("#uptime-fine-strip");
+    if (!wrap || !strip || !recent || !Array.isArray(recent.ticks) || !recent.ticks.length) return;
+    const ticks = recent.ticks;
+    const step = (Number(recent.minutes) || 15) * 60;
+    const animate = strip.children.length !== ticks.length;
+    if (animate) strip.innerHTML = "";
+    let measured = 0, bad = 0;
+    ticks.forEach((tick, i) => {
+      let bar = strip.children[i];
+      if (!bar) {
+        bar = document.createElement("span");
+        bar.className = "uptime-bar";
+        strip.appendChild(bar);
+      }
+      const fill = tick && tick.total ? uptimeFill(tick) : 0.16;
+      bar.dataset.ok = tick && tick.total ? uptimeState(tick) : "unknown";
+      bar.dataset.live = i === ticks.length - 1 ? "true" : "false";
+      bar.style.transform = "scaleY(" + fill.toFixed(4) + ")";
+      if (tick && tick.total) {
+        measured++;
+        if (tick.up < tick.total) bad++;
+        bar.title = hhmm(tick.at) + "–" + hhmm(tick.at + step) + " · " + tick.up + " of " + tick.total +
+          " checks answered" + (tick.ms ? " · " + tick.ms + " ms" : "");
+      } else {
+        bar.title = hhmm((tick && tick.at) || 0) + " · not measured";
+      }
+      if (animate && !CALM) {
+        bar.animate(
+          [{ transform: "scaleY(0.12)", opacity: 0 }, { transform: "scaleY(" + fill.toFixed(4) + ")", opacity: 1 }],
+          { duration: 360, delay: Math.min(i, 48) * 6, easing: "cubic-bezier(.22,.8,.3,1)", fill: "both" }
+        );
+      }
+    });
+    const parts = [];
+    if (measured) parts.push(bad ? bad + " of " + measured + " ticks had a miss" : "every check answered");
+    if (recent.medianMs) parts.push("median " + recent.medianMs + " ms");
+    if (recent.lastMs) parts.push("last " + recent.lastMs + " ms");
+    const meta = $("#uptime-fine-meta");
+    meta.textContent = parts.length ? parts.join(" · ") : "a tick per " + (step / 60) + " minutes";
+    if (bad) meta.dataset.tone = "warn"; else meta.removeAttribute("data-tone");
+    strip.setAttribute("aria-label", "last 24 hours: " + (parts.join(", ") || "no data yet"));
+    wrap.hidden = !measured;
+  }
+
   function stampLive() {
     const live = $("#uptime-live");
     const text = $("#uptime-live-text");
@@ -390,6 +452,7 @@
       }
       wrap.hidden = false;
       drawUptimeBars(data.days);
+      drawFineTicks(data.recent);
       const pctEl = $("#uptime-pct");
       pctEl.textContent = data.uptime === null ? "n/a" : (Math.floor(data.uptime * 10) / 10).toFixed(1) + "% up";
       /* the count is the server's, not this tab's. Two things used to be
@@ -407,7 +470,7 @@
       const today = data.days[data.days.length - 1];
       const todayChecks = today && today.total ? today.total.toLocaleString() : "0";
       const meta = $("#uptime-meta");
-      meta.textContent = "· a check a minute · " + data.checks.toLocaleString() +
+      meta.textContent = "a check a minute · " + data.checks.toLocaleString() +
         " checks " + spanText +
         " · today " + todayChecks + " so far (UTC), sampled by the server";
 
@@ -422,7 +485,7 @@
       if (lastAt) {
         if (age > 600) {
           meta.dataset.tone = "err";
-          meta.textContent = "· no check for " + Math.round(age / 60) + " minutes. the server is not reporting. the bars below stop at the last one it did.";
+          meta.textContent = "no check for " + Math.round(age / 60) + " minutes. the server is not reporting. the bars below stop at the last one it did.";
         } else if (age > 180) {
           meta.dataset.tone = "warn";
           meta.textContent += " · last check " + Math.round(age / 60) + " min ago";

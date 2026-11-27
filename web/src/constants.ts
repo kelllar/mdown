@@ -5,7 +5,7 @@ export const HISTORY_KEY = "mdown.history";
 export const LEGACY_SETTINGS_KEYS = ["mget.settings", "mediadownload.settings", "trawl.settings", "spool.settings", "cobalt.studio.settings"];
 export const LEGACY_HISTORY_KEYS = ["mget.history", "mediadownload.history", "trawl.history", "spool.history", "cobalt.studio.history"];
 export const MAX_CONCURRENT = 5;
-export const MAX_URLS_PER_SUBMIT = 10;
+export const MAX_URLS_PER_SUBMIT = 100;
 export const HISTORY_LIMIT = 8;
 
 /** Put your own API here before you publish a fork, or leave it empty. */
