@@ -75,9 +75,9 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
   border-bottom: 1px solid var(--stroke);
 }
 .sources-panel .sources-title {
-  font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text);
+  font-family: var(--mono); font-size: var(--fs-1); color: var(--text);
 }
-.sources-panel .sources-head .sources-count { font-size: 11px; color: var(--text-3); }
+.sources-panel .sources-head .sources-count { font-size: var(--fs-1); color: var(--text-3); }
 
 .sources-panel .source-chips {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px;
@@ -87,7 +87,7 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
   display: flex; align-items: center; justify-content: flex-start; gap: 10px;
   min-height: 40px; padding: 0 10px;
   border: 0; border-radius: 8px; background: transparent;
-  font-family: var(--mono); font-size: 12px; line-height: 1; color: var(--text-2);
+  font-family: var(--mono); font-size: var(--fs-2); line-height: 1; color: var(--text-2);
   text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   translate: none;
   transition: background 120ms var(--ease), color 120ms var(--ease);
@@ -107,23 +107,23 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 .sources-panel .source-name { overflow: hidden; text-overflow: ellipsis; }
 
 .sources-panel .sources-note {
-  margin: 0; padding: 4px 16px 12px; font-size: 11px; line-height: 1.5; color: var(--text-3);
+  margin: 0; padding: 4px 16px 12px; font-size: var(--fs-1); line-height: 1.5; color: var(--text-3);
 }
 .sources-panel .sources-more {
   display: flex; align-items: center; justify-content: space-between;
   margin: 0; padding: 12px 16px;
   border-top: 1px solid var(--stroke);
-  font-family: var(--mono); font-size: 12px; color: var(--text-2); text-decoration: none;
+  font-family: var(--mono); font-size: var(--fs-2); color: var(--text-2); text-decoration: none;
 }
 .sources-panel .sources-more:hover { color: var(--text); background: var(--surface); }
 
 @media (max-width: 720px), (hover: none) and (max-height: 520px) {
   .sources-panel { left: 8px; right: 8px; width: auto; padding: 0; border-radius: 16px; }
   .sources-panel .source-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 6px; }
-  .sources-panel .source-chip { min-height: 44px; font-size: 13px; }
+  .sources-panel .source-chip { min-height: 44px; font-size: var(--fs-3); }
 }
 @media (max-width: 340px) {
-  .sources-panel .source-chip { gap: 8px; padding: 0 8px; font-size: 12px; }
+  .sources-panel .source-chip { gap: 8px; padding: 0 8px; font-size: var(--fs-2); }
 }
 
 /* ============================================================
@@ -135,7 +135,7 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 .topbar .instance-pill .dot { width: 8px; height: 8px; }
 
 /* the "all sources" row is a footnote, not a second header */
-.sources-panel .sources-more { padding: 8px 16px; font-size: 11px; color: var(--text-3); }
+.sources-panel .sources-more { padding: 8px 16px; font-size: var(--fs-1); color: var(--text-3); }
 .sources-panel .sources-more-go { transform: scale(0.85); }
 
 /* ============================================================
@@ -148,26 +148,26 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
   padding: 12px 14px; border-bottom: 1px solid var(--stroke);
 }
 .hp2-state { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-.hp2-state b { font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--text); }
+.hp2-state b { font-family: var(--mono); font-size: var(--fs-2); font-weight: 500; color: var(--text); }
 .hp2-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex: none; }
 .hp2[data-state="ok"] .hp2-dot { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 18%, transparent); }
 .hp2[data-state="bad"] .hp2-dot { background: var(--err); box-shadow: 0 0 0 3px color-mix(in srgb, var(--err) 18%, transparent); }
 .hp2[data-state="checking"] .hp2-dot { background: var(--warn); }
-.hp2-up { font-family: var(--mono); font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.hp2-up { font-family: var(--mono); font-size: var(--fs-1); color: var(--text-3); white-space: nowrap; }
 .hp2-graph { display: grid; gap: 8px; padding: 12px 14px 4px; }
-.hp2-label { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10.5px; color: var(--text-3); }
+.hp2-label { display: flex; justify-content: space-between; font-family: var(--mono); font-size: var(--fs-1); color: var(--text-3); }
 .hp2-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; height: 28px; }
 .hp2-bar { border-radius: 3px; background: var(--ok); opacity: 0.9; }
 .hp2-bar[data-ok="partial"] { background: var(--warn); }
 .hp2-bar[data-ok="false"] { background: var(--err); }
 .hp2-bar[data-empty="true"] { background: var(--surface-2); opacity: 1; }
 .hp2-stat { display: flex; align-items: baseline; gap: 8px; padding: 8px 14px 12px; font-family: var(--mono); }
-.hp2-stat b { font-size: 18px; font-weight: 500; color: var(--text); letter-spacing: -0.01em; }
-.hp2-stat span { font-size: 11px; color: var(--text-3); }
+.hp2-stat b { font-size: var(--fs-6); font-weight: 500; color: var(--text); letter-spacing: -0.01em; }
+.hp2-stat span { font-size: var(--fs-1); color: var(--text-3); }
 .hp2-foot { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--stroke); }
 .hp2-link {
   display: flex; align-items: center; justify-content: center; min-height: 38px;
-  border: 0; background: none; color: var(--text-2); font-family: var(--mono); font-size: 11px;
+  border: 0; background: none; color: var(--text-2); font-family: var(--mono); font-size: var(--fs-1);
   text-decoration: none; cursor: pointer;
 }
 .hp2-link + .hp2-link { border-left: 1px solid var(--stroke); }
@@ -190,8 +190,8 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 .sn2[data-kind="empty"] .sn2-icon { background: var(--surface-2); color: var(--text-2); }
 .sn2-icon svg { width: 16px; height: 16px; }
 .sn2-copy { display: grid; gap: 4px; min-width: 0; }
-.sn2-copy b { font-family: var(--mono); font-size: 12.5px; font-weight: 500; color: var(--text); }
-.sn2-copy span { font-size: 12px; line-height: 1.5; color: var(--text-3); }
+.sn2-copy b { font-family: var(--mono); font-size: var(--fs-2); font-weight: 500; color: var(--text); }
+.sn2-copy span { font-size: var(--fs-2); line-height: 1.5; color: var(--text-3); }
 .sn2-actions { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; }
 @media (min-width: 640px) {
   .setup-note.sn2 { grid-template-columns: 32px 1fr auto; align-items: center; }
@@ -219,17 +219,17 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
   display: grid; gap: 10px; padding: 14px;
   border: 1px solid var(--stroke-2); border-radius: 14px;
   background: #121214; box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.8);
-  animation: drop-in 150ms var(--ease) both;
+  animation: drop-in 220ms var(--ease-out) both;
 }
-.tp.is-closing { animation: drop-out 140ms var(--ease) both; }
+.tp.is-closing { animation: drop-out 140ms var(--ease-in) both; }
 [data-theme="light"] .tp { background: #ffffff; border-color: rgba(0, 0, 0, 0.12); box-shadow: 0 24px 60px -28px rgba(0, 0, 0, 0.28); }
 .tp-head { display: flex; align-items: center; justify-content: space-between; }
-.tp-title { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text); }
+.tp-title { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: var(--fs-1); color: var(--text); }
 .tp-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
 .tp-close { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: var(--text-3); cursor: pointer; }
 .tp-close:hover { background: var(--surface-2); color: var(--text); }
 .tp-close svg { width: 14px; height: 14px; }
-.tp-lede { margin: 0; font-size: 12px; line-height: 1.55; color: var(--text-3); }
+.tp-lede { margin: 0; font-size: var(--fs-2); line-height: 1.55; color: var(--text-3); }
 .tp-card {
   display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px;
   min-height: 52px; padding: 8px 12px; border-radius: 10px;
@@ -239,23 +239,23 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 .tp-card-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: color-mix(in srgb, var(--accent-ink) 8%, transparent); }
 .tp-card-icon svg { width: 18px; height: 18px; }
 .tp-card-text { display: grid; gap: 1px; }
-.tp-card-text b { font-size: 12.5px; font-weight: 600; }
-.tp-card-text span { font-size: 11px; opacity: 0.65; }
+.tp-card-text b { font-size: var(--fs-2); font-weight: 600; }
+.tp-card-text span { font-size: var(--fs-1); opacity: 0.65; }
 .tp-go { width: 15px; height: 15px; }
 .tp-coins { display: grid; gap: 2px; }
 .tp-coin { display: grid; grid-template-columns: 20px 1fr 32px; align-items: center; gap: 10px; min-height: 42px; padding: 0 2px 0 4px; border-radius: 8px; }
 .tp-coin:hover { background: var(--surface); }
 .tp-coin-icon, .tp-coin-icon svg { width: 18px; height: 18px; display: block; color: var(--text-2); }
 .tp-coin-text { display: grid; gap: 1px; min-width: 0; }
-.tp-coin-text b { font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--text); }
-.tp-coin-text code { font-family: var(--mono); font-size: 11px; color: var(--text-3); }
+.tp-coin-text b { font-family: var(--mono); font-size: var(--fs-2); font-weight: 500; color: var(--text); }
+.tp-coin-text code { font-family: var(--mono); font-size: var(--fs-1); color: var(--text-3); }
 .tp-copy { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--stroke); border-radius: 8px; background: none; color: var(--text-3); cursor: pointer; }
 .tp-copy:hover, .tp-copy.is-copied { color: var(--text); border-color: var(--stroke-2); background: var(--surface-2); }
 .tp-copy svg { width: 14px; height: 14px; }
 .tp-more {
   display: flex; align-items: center; justify-content: space-between;
   margin: 2px -14px -14px; padding: 12px 14px; border-top: 1px solid var(--stroke);
-  font-family: var(--mono); font-size: 12px; color: var(--text-2); text-decoration: none;
+  font-family: var(--mono); font-size: var(--fs-2); color: var(--text-2); text-decoration: none;
 }
 .tp-more:hover { color: var(--text); background: var(--surface); border-bottom-left-radius: 14px; border-bottom-right-radius: 14px; }
 
@@ -266,7 +266,7 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
     left: 8px !important; right: 8px; width: auto; top: auto !important;
     bottom: calc(76px + env(safe-area-inset-bottom));
     padding: 16px; border-radius: 16px;
-    animation: tp-rise 190ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+    animation: tp-rise 190ms var(--ease-out) both;
   }
   .tp.is-closing { animation: tp-sink 140ms ease-in both; }
   .tp-more { margin: 2px -16px -16px; padding: 14px 16px; }
@@ -282,20 +282,20 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 .tn {
   position: fixed; z-index: 92; right: 16px; bottom: 16px;
   display: flex; align-items: center; gap: 2px; padding: 4px;
-  border: 1px solid var(--stroke-2); border-radius: 999px;
-  background: #121214; box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.8);
-  animation: tn-rise 220ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  border: 1px solid var(--stroke-2); border-radius: 12px;
+  background: var(--bg-elev); box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.8);
+  animation: tn-rise 320ms var(--ease-out) both;
 }
-@keyframes tn-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes tn-rise { from { opacity: 0; transform: translateY(10px) scale(0.98); filter: blur(2px); } to { opacity: 1; transform: none; } }
 [data-theme="light"] .tn { background: #fff; border-color: rgba(0, 0, 0, 0.12); }
 .tn-tip {
   display: inline-flex; align-items: center; gap: 7px;
-  height: 34px; padding: 0 14px; border: 0; border-radius: 999px;
+  height: 34px; padding: 0 14px; border: 0; border-radius: 8px;
   background: var(--btn); color: var(--accent-ink);
-  font: inherit; font-family: var(--mono); font-size: 12px; font-weight: 500; cursor: pointer;
+  font: inherit; font-family: var(--mono); font-size: var(--fs-2); font-weight: 500; cursor: pointer;
 }
 .tn-tip svg { width: 14px; height: 14px; flex: none; }
-.tn-close { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 999px; background: none; color: var(--text-3); cursor: pointer; }
+.tn-close { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 8px; background: none; color: var(--text-3); cursor: pointer; }
 .tn-close:hover { color: var(--text); }
 .tn-close svg { width: 13px; height: 13px; }
 @media (max-width: 720px), (hover: none) and (max-height: 520px) {
@@ -325,7 +325,7 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
   .tool-card::after { display: none; }
   .tool-card-icon { width: 22px; height: 22px; border: 0; background: none; }
   .tool-card-icon svg { width: 15px; height: 15px; }
-  .tool-card-body b { font-size: 12px; }
+  .tool-card-body b { font-size: var(--fs-2); }
 
   /* less empty space above the logo: the block sits a little above centre */
   #download-view { padding-top: clamp(64px, calc(40svh - 190px), 220px); }
@@ -384,11 +384,11 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
   grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin-top: 10px;
 }
 .q-progress-track { height: 4px; background: color-mix(in srgb, var(--text) 10%, transparent); }
-.q-progress-fill { transition: transform 600ms cubic-bezier(0.22, 0.61, 0.36, 1); }
+.q-progress-fill { transition: transform 600ms var(--ease); }
 .q-progress-pct {
-  min-width: 4ch; color: var(--text); font-size: 0.78rem; font-weight: 600; letter-spacing: -0.01em;
+  min-width: 4ch; color: var(--text); font-size: var(--fs-3); font-weight: 600; letter-spacing: -0.01em;
 }
-.q-progress-line { margin-top: 2px; font-size: 0.68rem; }
+.q-progress-line { margin-top: 2px; font-size: var(--fs-1); }
 /* size unknown: a short segment moves along the track; no fake number */
 .qitem[data-indeterminate="true"] .q-progress-fill {
   width: 30%; transform: none; opacity: 0.7;
@@ -403,8 +403,8 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 }
 @media (max-width: 720px), (hover: none) and (max-height: 520px) {
   .mini-track { height: 3px; }
-  .mini-track span { transition: transform 600ms cubic-bezier(0.22, 0.61, 0.36, 1); }
-  .mini-pct { font-size: 0.82rem !important; }
+  .mini-track span { transition: transform 600ms var(--ease); }
+  .mini-pct { font-size: var(--fs-3) !important; }
 }
 
 /* ============================================================
@@ -415,7 +415,7 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 .sources-panel { max-height: none; overflow: visible; width: min(420px, calc(100vw - 32px)); }
 .sources-panel .sources-head { padding: 10px 12px 9px; }
 .sources-panel .source-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px 2px; padding: 5px; }
-.sources-panel .source-chip { min-height: 30px; gap: 7px; padding: 0 7px; font-size: 12px; border-radius: 7px; }
+.sources-panel .source-chip { min-height: 30px; gap: 7px; padding: 0 7px; font-size: var(--fs-2); border-radius: 7px; }
 .sources-panel .source-mark { width: 18px; height: 18px; border-radius: 5px; }
 .sources-panel .source-mark svg { width: 11px; height: 11px; }
 .sources-panel .sources-note { padding: 3px 12px 8px; }
@@ -429,12 +429,12 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
     left: max(8px, calc(50% - 200px)); right: max(8px, calc(50% - 200px));
   }
   .sources-panel .source-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 5px; }
-  .sources-panel .source-chip { min-height: 34px; gap: 6px; padding: 0 6px; font-size: 11.5px; letter-spacing: -0.01em; }
+  .sources-panel .source-chip { min-height: 34px; gap: 6px; padding: 0 6px; font-size: var(--fs-2); letter-spacing: -0.01em; }
   /* the note icon cost "soundcloud" its last letters; the title still says it */
   .sources-panel .source-tag { display: none; }
 }
 @media (max-width: 360px) {
-  .sources-panel .source-chip { gap: 5px; padding: 0 5px; font-size: 11px; }
+  .sources-panel .source-chip { gap: 5px; padding: 0 5px; font-size: var(--fs-1); }
   .sources-panel .source-mark { width: 17px; height: 17px; }
 }
 /* a phone on its side: wider and shorter, so more columns */
@@ -453,24 +453,23 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
     width: 92px; height: 40px; padding: 0 12px; border-radius: 10px; gap: 0;
   }
   #paste-btn .pb-icons { display: none; }
-  #paste-btn .pb-label { display: inline-block; font-size: 13px; letter-spacing: 0; }
+  #paste-btn .pb-label { display: inline-block; font-size: var(--fs-3); letter-spacing: 0; }
   #url-input { font-size: 16px; }
 
   /* the "prefix it" trick is for keyboards; on a phone it is one more box */
   #composer-note { display: none; }
+  /* the app has no back arrow on a phone (the logo is the way home); the
+     static pages follow it, so nothing lands on the centred sources button */
+  .nav-download.is-on { display: none; }
 
   /* the three tools: one quiet line of words, not three more boxes */
-  .tool-strip { display: flex; flex-wrap: nowrap; justify-content: center; align-items: center; gap: 4px; margin-top: 16px; }
+  .tool-strip { display: flex; flex-wrap: nowrap; justify-content: center; align-items: center; gap: 8px; margin-top: 16px; }
   .tool-card, .tool-card:hover {
     flex: 0 0 auto; min-height: 36px; padding: 0 10px; gap: 6px;
     border: 0; background: none; box-shadow: none; color: var(--text-3);
   }
-  .tool-card + .tool-card::before {
-    content: ""; display: block; width: 3px; height: 3px; border-radius: 50%;
-    background: currentColor; opacity: 0.5; margin-right: 10px; margin-left: -10px;
-  }
   .tool-card-icon { display: none; }
-  .tool-card-body b { font-size: 13px; font-weight: 400; color: var(--text-2); }
+  .tool-card-body b { font-size: var(--fs-3); font-weight: 400; color: var(--text-2); }
 
   /* recent links: plain words in one row, no pills */
   .recent-item { border-color: transparent; background: none; padding: 0 8px; }
@@ -478,9 +477,11 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
   [data-theme="light"] .tool-card, [data-theme="light"] .tool-card:hover,
   [data-theme="light"] .recent-item { border-color: transparent; background: none; box-shadow: none; }
 
+  /* the bar's boxes have the bottom bar's corners, all of them */
+  .topbar .icon-btn, .topbar .instance-pill, .topbar .sources-toggle { border-radius: 11px; }
   /* the header's centre button says what it is */
   .topbar .sources-toggle { width: auto; padding: 0 12px; gap: 6px; }
-  .topbar .sources-toggle .sources-label { display: inline; font-size: 12px; }
+  .topbar .sources-toggle .sources-label { display: inline; font-size: var(--fs-2); }
 }
 @media (max-width: 360px) {
   .topbar .sources-toggle { width: 36px; padding: 0; }
@@ -490,7 +491,7 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 /* the smallest phones: two columns, so every name is whole */
 @media (max-width: 360px) {
   .sources-panel .source-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sources-panel .source-chip { min-height: 34px; gap: 8px; padding: 0 8px; font-size: 12px; }
+  .sources-panel .source-chip { min-height: 34px; gap: 8px; padding: 0 8px; font-size: var(--fs-2); }
 }
 /* recent links stay on one line: the label goes first, then long hosts shorten */
 @media (max-width: 720px) {

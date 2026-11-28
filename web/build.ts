@@ -38,6 +38,8 @@ async function build(): Promise<void> {
   const result = await Bun.build({
     plugins: usePreact ? [preactPlugin] : [],
     entrypoints: [join(WEB, "src/main.tsx")],
+    // the fonts are plain files in assets/fonts, served as they are
+    external: ["/assets/fonts/*"],
     outdir: join(DIST, "assets"),
     target: "browser",
     format: "esm",
@@ -82,13 +84,14 @@ async function build(): Promise<void> {
   // the static pages' stylesheet and script, minified like the app
   const extra = await Bun.build({
     entrypoints: [join(ROOT, "assets/app.css"), join(ROOT, "assets/nav.js")],
+    external: ["/assets/fonts/*"],
     outdir: join(DIST, "assets"),
     minify: true,
     naming: "[name].[ext]",
   });
   if (!extra.success) throw new Error("static asset build failed");
   for (const asset of ["favicon.svg", "apple-touch-icon.png", "icon-180.png", "icon-192.png",
-    "icon-512.png", "og-card.png", "api-policy.pdf", "stripe-icon.png", "stripe-icon-m.png", "stripe-icon-alt.png", "vendor"]) {
+    "icon-512.png", "og-card.png", "api-policy.pdf", "stripe-icon.png", "stripe-icon-m.png", "stripe-icon-alt.png", "vendor", "fonts"]) {
     const from = join(ROOT, "assets", asset);
     if (existsSync(from)) cpSync(from, join(DIST, "assets", asset), { recursive: true });
   }

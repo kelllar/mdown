@@ -173,7 +173,10 @@ function quiet(hours: number): void {
 export function TipNudge() {
   const show = useStore(nudgeStore);
   // the phone's progress bar sits in the same place: a live download goes first
-  const busy = useStore(queueStore, (q) => q.items.some((i) => ["queued", "working", "downloading", "ready"].includes(i.status)));
+  const active = useStore(queueStore, (q) => q.items.some((i) => ["queued", "working", "downloading", "ready"].includes(i.status)));
+  // an open panel or sheet owns that space too: the prompt waits for it to close
+  const panel = useStore(uiStore, (s) => s.panel !== "none" || s.settingsOpen);
+  const busy = active || panel;
   // the ten seconds count only while it is on screen: in a batch it waits for
   // the last download, then shows, instead of timing out unseen
   const visible = show && !busy;

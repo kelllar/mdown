@@ -40,7 +40,8 @@
     if (themeMeta) themeMeta.setAttribute("content", pick === "light" ? "#f6f6f7" : "#0a0a0b");
     } catch (e) {}
 </script>
-<link rel="stylesheet" href="assets/app.css?v=368">
+<link rel="preload" href="/assets/fonts/reddit-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/app.css?v=369">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script>
   /* Cloudflare sends frame-ancestors 'none'. This is the belt for a host or
@@ -68,9 +69,12 @@
     <span class="brand-text">mdown<span class="brand-dot">.</span><span class="brand-sub">cc</span></span>
   </a>
   <nav class="nav" aria-label="Sections">
-    <a class="nav-link" href="./">download</a>
-    <a class="nav-link" href="sources.html">sources</a>
+    <a class="nav-link nav-download is-on" href="./" title="back to the downloader" aria-label="back to the downloader"><svg class="nav-back-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg></a>
   </nav>
+  <div class="topbar-actions">
+    <div class="sources-wrap"><a class="sources-toggle" href="sources.html" title="all sources"><svg class="sources-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M12 5.2v13.6M5.2 12h13.6"/></svg><span class="sources-label">sources</span></a></div>
+    <a class="icon-btn labeled donate-btn" href="donate" title="leave a tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5 4.6 13a4.7 4.7 0 0 1 6.6-6.7l.8.8.8-.8A4.7 4.7 0 0 1 19.4 13z"/></svg><span>tip</span></a>
+  </div>
 </header>
 
 <main class="wrap page-article" style="--article:46rem">
