@@ -6,7 +6,7 @@ import {
   composerStore, historyStore, instanceStore, settingsStore, toast, uiStore, useStore,
 } from "../store";
 import { onNav } from "../routing";
-import { BrandMark, IconCheck, IconClose, IconGet, IconMoon, IconNote, IconPaste, IconRemux, IconSliders, IconSubs, IconVideo } from "../icons";
+import { BrandMark, playMark, IconCheck, IconClose, IconGet, IconMoon, IconNote, IconPaste, IconRemux, IconSliders, IconSubs, IconVideo } from "../icons";
 import { Mark, useMark } from "./Queue";
 import { loadMarks } from "../service-marks";
 import { clockTime, copyText, cx, detectService, formatBytes, hostOf, IS_TOUCH, parseUrls } from "../util";
@@ -470,7 +470,9 @@ export function DownloadView({ hidden }: { hidden: boolean }) {
   return (
     <main className="wrap" data-view-panel="download" id="download-view" hidden={hidden}>
       <div className="hero">
-        <h1 className="hero-logo">
+        <h1 className="hero-logo"
+          onPointerEnter={(e) => e.pointerType === "mouse" && playMark(e.currentTarget.querySelector(".hero-mark"))}
+          onPointerDown={(e) => e.pointerType !== "mouse" && playMark(e.currentTarget.querySelector(".hero-mark"))}>
           <span className="hero-mark" aria-hidden="true"><BrandMark /></span>
           <span className="hero-word"><span className="hero-type"><span className="hero-word-m">m</span><span className="hero-word-down">down</span><span className="hero-word-dot">.</span><span className="hero-word-sub">cc</span></span></span>
           <span className="sr-only">, a media downloader for video and audio</span>

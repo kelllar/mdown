@@ -1,5 +1,5 @@
 /* Line icons, same 24x24 box and round caps everywhere. */
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 type P = { className?: string; width?: number; title?: string };
 
@@ -44,13 +44,37 @@ export const IconFile = line(<><path d="M13.5 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2
 export const IconVideo = line(<><rect x="2.5" y="5" width="19" height="14" rx="3" /><path d="M10 9.5v5l4.5-2.5z" fill="currentColor" stroke="none" /></>);
 
 export function BrandMark({ className }: P) {
+  // the arrow is masked: a hard edge just above the tray, so when it plays it
+  // goes into the tray, and a soft edge above the top, so the next one fades
+  // in as it comes down. one id per copy of the mark.
+  const id = useId().replace(/[^\w-]/g, "");
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <g className="mark-arrow"><path d="M12 3v12" /><path d="m7.5 10.5 4.5 4.5 4.5-4.5" /></g>
+      <defs>
+        <linearGradient id={"mark-fade-" + id} gradientUnits="userSpaceOnUse" x1="0" y1="-7" x2="0" y2="1.6">
+          <stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#fff" />
+        </linearGradient>
+        <mask id={"mark-mask-" + id} maskUnits="userSpaceOnUse" x="0" y="-7" width="24" height="24.4">
+          <rect x="0" y="-7" width="24" height="24.4" fill={`url(#mark-fade-${id})`} stroke="none" />
+        </mask>
+      </defs>
+      <g mask={`url(#mark-mask-${id})`}>
+        <g className="mark-arrow"><path d="M12 3v12" /><path d="m7.5 10.5 4.5 4.5 4.5-4.5" /></g>
+      </g>
       <path className="mark-tray" d="M4 19h16" />
     </svg>
   );
 }
+
+/** play the mark's download once. it always runs to the end, so leaving the
+ *  logo halfway never snaps the arrow back */
+export function playMark(el: Element | null | undefined): void {
+  if (!el || el.classList.contains("is-playing")) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  el.classList.add("is-playing");
+  setTimeout(() => el.classList.remove("is-playing"), MARK_MS + 40);
+}
+const MARK_MS = 820;
 
 /** a trusted, static SVG string from this codebase (service marks, coins) */
 export function Svg({ html, className }: { html: string; className?: string }) {

@@ -173,47 +173,44 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.9em; }
   width: 26px; height: 26px; border-radius: var(--r-sm);
   background: transparent; color: var(--accent);
   border: 1px solid var(--stroke-2);
+  transition: border-color 240ms var(--ease), background-color 240ms var(--ease), transform 140ms var(--ease);
 }
 .brand-mark svg { width: 15px; height: 15px; overflow: visible; }
+.brand:hover .brand-mark, .brand:focus-visible .brand-mark {
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+  background: var(--surface);
+}
+.brand:active .brand-mark { transform: scale(0.96); }
+.brand-sub { transition: color 240ms var(--ease); }
+.brand:hover .brand-sub { color: var(--text-2); }
 
-/* Pointing at the mark performs a download: the arrow drops into the tray and
-   fades as it goes, the tray takes the hit, and a fresh arrow settles in from
-   above with one small overshoot. One gesture, no loop, and nothing outside
-   the 26px box moves. */
-.brand-mark .mark-arrow,
-.brand-mark .mark-tray {
+/* The mark performs one download, the way a real one feels: the arrow falls
+   (slow start, quick end) and goes into the tray, which gives a little under
+   the weight; a beat later a new arrow comes down from the top and settles
+   with a long, soft stop. No bounce and no change of line weight. The arrow
+   is masked (see BrandMark), so nothing leaves the box. playMark()
+   adds .is-playing and takes it off at the end, so it never cuts off. */
+.mark-arrow, .mark-tray {
   transform-box: fill-box;
-  transform-origin: 50% 100%;
-  will-change: transform, opacity;
+  transform-origin: 50% 50%;
 }
-@keyframes mark-drop {
-  0%   { transform: translateY(0);     opacity: 1; }
-  32%  { transform: translateY(3.6px); opacity: 0; }
-  33%  { transform: translateY(-4.8px); opacity: 0; }
-  58%  { transform: translateY(-0.8px); opacity: 1; }
-  76%  { transform: translateY(0.6px); }
-  100% { transform: translateY(0);     opacity: 1; }
+@keyframes mark-through {
+  0%     { transform: translateY(0);     animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.4); }
+  34%    { transform: translateY(16px);  animation-timing-function: step-end; }
+  44%    { transform: translateY(-24px); animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+  100%   { transform: translateY(0); }
 }
-@keyframes mark-catch {
-  0%, 24% { transform: scaleX(1);    stroke-width: 2; }
-  38%     { transform: scaleX(1.12); stroke-width: 3; }
-  70%     { transform: scaleX(1);    stroke-width: 2; }
-  100%    { transform: scaleX(1);    stroke-width: 2; }
+@keyframes mark-take {
+  0%, 20% { transform: translateY(0) scaleX(1);         animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1); }
+  33%     { transform: translateY(1.2px) scaleX(0.94);  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  70%     { transform: translateY(0) scaleX(1); }
+  100%    { transform: translateY(0) scaleX(1); }
 }
-.brand:hover .brand-mark .mark-arrow,
-.brand:focus-visible .brand-mark .mark-arrow {
-  animation: mark-drop 640ms cubic-bezier(.22, .9, .24, 1) both;
-}
-.brand:hover .brand-mark .mark-tray,
-.brand:focus-visible .brand-mark .mark-tray {
-  animation: mark-catch 640ms cubic-bezier(.22, .9, .24, 1) both;
-}
-.brand:active .brand-mark { transform: translateY(0.5px); }
+.is-playing .mark-arrow { animation: mark-through 820ms linear both; }
+.is-playing .mark-tray  { animation: mark-take 820ms linear both; }
 @media (prefers-reduced-motion: reduce) {
-  .brand:hover .brand-mark .mark-arrow,
-  .brand:hover .brand-mark .mark-tray,
-  .brand:focus-visible .brand-mark .mark-arrow,
-  .brand:focus-visible .brand-mark .mark-tray { animation: none; }
+  .is-playing .mark-arrow, .is-playing .mark-tray { animation: none; }
+  .brand-mark { transition: none; }
 }
 .brand-text {
   font-family: var(--mono); font-size: 0.82rem; font-weight: 500;
@@ -2727,9 +2724,9 @@ a.donate-value:hover { text-decoration: underline; }
   width: clamp(34px, 5vw, 44px); height: clamp(34px, 5vw, 44px);
   color: var(--text);
 }
-/* Static. The logo used to drop its arrow into the tray on every load, and the
-   motion read as the composer underneath moving. Nothing on this page animates
-   its own arrival any more. */
+/* Still on load: an arrival animation read as the composer underneath
+   moving. It plays the same download as the header mark when a mouse
+   points at it or a finger taps it, and only then. */
 .hero-mark svg { width: 100%; height: 100%; overflow: visible; }
 
 .hero-word {

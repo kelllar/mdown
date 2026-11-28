@@ -4,7 +4,7 @@ import { isPhone } from "../constants";
 import { queueStore, queueSummary } from "../queue";
 import { instanceStore, setPanel, togglePanel, uiStore, useStore, type Panel } from "../store";
 import { navigate, onNav } from "../routing";
-import { BrandMark, IconBack, IconDownloads, IconGear, IconHelp, IconPlus } from "../icons";
+import { BrandMark, playMark, IconBack, IconDownloads, IconGear, IconHelp, IconPlus } from "../icons";
 import { Mark, QueueList, QueuePanelHead } from "./Queue";
 import { TipButton } from "./Tip";
 import { loadMarks } from "../service-marks";
@@ -345,7 +345,10 @@ export function Header() {
   const raised = useStore(uiStore, (s) => s.panel === "sources");
   return (
     <header className={cx("topbar", raised && "is-raised")}>
-      <a className="brand" href="./" draggable={false} title="mdown.cc: media downloader, cc for closed captions" onClick={onNav("download")}>
+      <a className="brand" href="./" draggable={false} title="mdown.cc: media downloader, cc for closed captions" onClick={onNav("download")}
+        onPointerEnter={(e) => e.pointerType === "mouse" && playMark(e.currentTarget.querySelector(".brand-mark"))}
+        onPointerDown={(e) => e.pointerType !== "mouse" && playMark(e.currentTarget.querySelector(".brand-mark"))}
+        onFocus={(e) => e.currentTarget.matches(":focus-visible") && playMark(e.currentTarget.querySelector(".brand-mark"))}>
         <span className="brand-mark" aria-hidden="true"><BrandMark /></span>
         <span className="brand-text">mdown<span className="brand-dot">.</span><span className="brand-sub">cc</span></span>
       </a>
