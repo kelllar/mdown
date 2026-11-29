@@ -25,9 +25,11 @@
 <meta name="twitter:description" content="The services mdown can fetch from, with a link to each one.">
 <meta name="twitter:image" content="https://mdown.cc/assets/og-card.png?v=5">
 <meta name="twitter:image:alt" content="mdown.cc · ad-free download tool, in monospace on a near-black card.">
-<meta name="theme-color" content="#0a0a0b">
+<meta name="theme-color" content="#f6f6f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="dark light">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
 <script>
   try {
     var saved = JSON.parse(localStorage.getItem("mdown.settings") || "{}");
@@ -36,8 +38,9 @@
       pick = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
     }
     document.documentElement.dataset.theme = pick;
-  var themeMeta = document.querySelector('meta[name="theme-color"]');
-    if (themeMeta) themeMeta.setAttribute("content", pick === "light" ? "#f6f6f7" : "#0a0a0b");
+    document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+      m.setAttribute("content", pick === "light" ? "#f6f6f7" : "#0a0a0b");
+    });
     } catch (e) {}
 </script>
 <link rel="preload" href="/assets/fonts/reddit-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -59,9 +62,11 @@
 <body>
 
 <header class="topbar">
-  <a class="brand" href="./" title="mdown.cc">
+  <a class="brand" href="./" aria-label="mdown home">
     <span class="brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4 19h16"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3v12"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4 19h16"/>
+      </svg>
     </span>
     <span class="brand-text">mdown<span class="brand-dot">.</span><span class="brand-sub">cc</span></span>
   </a>

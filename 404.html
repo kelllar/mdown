@@ -7,11 +7,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>mdown.cc</title>
 <meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <style>
   html, body { height: 100%; margin: 0; }
   body {
     display: grid; place-items: center; background: #0a0a0b; color: #9c9ca5;
     font: 13px ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  a { color: #ededee; }
+  @media (prefers-color-scheme: light) {
+    body { background: #f6f6f7; color: #5c5c66; }
+    a { color: #111113; }
   }
 </style>
 <script>
@@ -30,7 +37,7 @@
 <body>
 <div style="text-align:center">
   <p>taking you there…</p>
-  <p><a href="https://mdown.cc/" style="color:#ededee">if nothing happens, go to mdown.cc</a></p>
+  <p><a href="https://mdown.cc/">if nothing happens, go to mdown.cc</a></p>
 </div>
 <script>
   /* Pretty deep links live on paths no file matches, e.g.
