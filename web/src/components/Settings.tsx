@@ -14,14 +14,23 @@ function Seg({ k, label, options, wrap, suffix, disabled }: {
   k: Key; label: string; options: [string, string][]; wrap?: boolean; suffix?: string; disabled?: boolean;
 }) {
   const value = String(useStore(settingsStore, (s) => s[k]));
+  const pick = (v: string) => setSetting(k, (k === "concurrency" ? Number(v) : v) as never);
+  // roving tabindex: the checked one is the tab stop, arrows move and select
+  const current = Math.max(0, options.findIndex(([v]) => v === value));
   return (
     <div className={cx("seg", wrap && "wrap", disabled && "is-disabled")} data-setting={k} role="radiogroup" aria-label={label}>
-      {options.map(([v, text]) => (
+      {options.map(([v, text], i) => (
         <button key={v} type="button" data-value={v} role="radio" aria-checked={value === v} disabled={disabled} aria-disabled={disabled}
-          onClick={() => {
-            const next = k === "concurrency" ? Number(v) : v;
-            setSetting(k, next as never);
-          }}>{text}</button>
+          tabIndex={i === current ? 0 : -1}
+          onKeyDown={(e) => {
+            const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+            if (!step) return;
+            e.preventDefault();
+            const next = (i + step + options.length) % options.length;
+            pick(options[next]![0]);
+            e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+          }}
+          onClick={() => pick(v)}>{text}</button>
       ))}
       {suffix && <span className="seg-suffix">{suffix}</span>}
     </div>

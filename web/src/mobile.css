@@ -543,3 +543,6 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
   body { padding-bottom: calc(47px + env(safe-area-inset-bottom, 0px)); }
   .tn { bottom: calc(92px + env(safe-area-inset-bottom)); }
 }
+
+/* phones: the page under an open panel or sheet stays put */
+html.is-locked, html.is-locked body { overflow: hidden; overscroll-behavior: none; }

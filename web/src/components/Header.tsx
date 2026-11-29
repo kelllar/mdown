@@ -53,10 +53,45 @@ function useClosing(open: boolean, ms: number): { mounted: boolean; closing: boo
   return { mounted: open || mounted, closing: !open && mounted };
 }
 
+const shown = (el: HTMLElement | null | undefined): el is HTMLElement => !!el && el.isConnected && el.getClientRects().length > 0;
+
+/** a closed panel hands focus back to what opened it, when focus would
+ *  otherwise drop to the page (or stay inside the closing panel) */
+export function useFocusReturn(open: boolean, inside: RefObject<HTMLElement | null>[], fallback?: () => HTMLElement | null) {
+  const opener = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  const latest = useRef({ inside, fallback });
+  latest.current = { inside, fallback };
+  useEffect(() => {
+    if (open) {
+      const at = document.activeElement as HTMLElement | null;
+      opener.current = at && at !== document.body ? at : null;
+      wasOpen.current = true;
+      return;
+    }
+    if (!wasOpen.current) return;
+    wasOpen.current = false;
+    const from = opener.current;
+    opener.current = null;
+    // another layer took over: it places focus itself
+    const ui = uiStore.get();
+    if (ui.panel !== "none" || ui.settingsOpen || ui.helpOpen) return;
+    const at = document.activeElement;
+    const lost = !at || at === document.body || latest.current.inside.some((r) => r.current?.contains(at));
+    if (!lost) return;
+    const to = shown(from) ? from : latest.current.fallback?.();
+    if (shown(to)) to.focus({ preventScroll: true });
+  }, [open]);
+}
+
 export function usePanelDismiss(panel: Panel, ...inside: RefObject<HTMLElement | null>[]) {
   const open = useStore(uiStore, (s) => s.panel === panel);
   const insideRef = useRef(inside);
   insideRef.current = inside;
+  useFocusReturn(open, inside, () => {
+    const own = insideRef.current[0]?.current?.querySelector<HTMLElement>("button");
+    return shown(own) ? own : document.querySelector<HTMLElement>(`.mobile-bar [data-tab="${panel}"]`);
+  });
   useEffect(() => {
     if (!open) return;
     const onDown = (event: PointerEvent) => {
@@ -116,7 +151,7 @@ function Sources() {
   return (
     <div className="sources-wrap" id="sources-wrap" ref={wrap}>
       <button type="button" ref={button} className={cx("sources-toggle", open && "is-open")} id="open-sources"
-        aria-expanded={open} aria-controls="sources-panel" aria-label="sources" title="sources"
+        aria-expanded={open} aria-controls={mounted ? "sources-panel" : undefined} aria-label="sources" title="sources"
         onClick={() => togglePanel("sources")}>
         <IconPlus className="sources-glyph" />
         <span className="sources-label">sources</span>
@@ -266,12 +301,12 @@ function Health() {
     <div className="health" id="health" ref={box}>
       <button ref={pill} className="instance-pill" id="instance-pill" type="button" data-state={pillState}
         title={inst.error || "server status"} aria-label={"server: " + label}
-        aria-expanded={open} aria-controls="health-pop" onClick={() => togglePanel("health")}>
+        aria-expanded={open} aria-controls={mounted ? "health-pop" : undefined} onClick={() => togglePanel("health")}>
         <span className="dot" aria-hidden="true" />
         <span className="instance-pill-label sr-only">{label}</span>
       </button>
       {mounted && (
-        <div ref={pop} className={cx("health-pop hp2", closing && "is-closing")} id="health-pop" data-state={state.s} aria-label="server health">
+        <div ref={pop} className={cx("health-pop hp2", closing && "is-closing")} id="health-pop" data-state={state.s} role="dialog" aria-label="server health">
           <div className="hp2-head">
             <span className="hp2-state"><span className="hp2-dot" aria-hidden="true" /><b>{state.label}</b></span>
             {state.up && <span className="hp2-up">{state.up}</span>}
@@ -320,14 +355,14 @@ function Dock() {
   return (
     <div className={cx("dock", open && "is-open")} id="queue-dock" ref={box}>
       <button ref={button} className="icon-btn dock-btn" id="queue-toggle" type="button" aria-expanded={open}
-        aria-controls="queue-panel" aria-label="downloads" title="downloads" onClick={() => togglePanel("queue")}>
+        aria-haspopup="dialog" aria-controls={mounted ? "queue-panel" : undefined} aria-label="downloads" title="downloads" onClick={() => togglePanel("queue")}>
         <IconDownloads />
         <span className={cx("dock-badge", activeCount === 0 && show && "is-dot")} id="queue-badge" hidden={!show}>
           {activeCount > 0 ? activeCount : "•"}
         </span>
       </button>
       {mounted && (
-        <div ref={panel} className={cx("dock-panel", closing && "is-closing")} id="queue-panel">
+        <div ref={panel} className={cx("dock-panel", closing && "is-closing")} id="queue-panel" role="dialog" aria-label="downloads">
           <QueuePanelHead />
           <QueueList />
         </div>
@@ -410,7 +445,7 @@ export function MobileBar() {
       <span className={cx("mbar-glider", glide && "is-on", glide?.instant && "is-instant")} id="mbar-glider" aria-hidden="true"
         style={glide ? ({ "--x": glide.x + "px", "--y": glide.y + "px", "--w": glide.w + "px", "--h": glide.h + "px" } as React.CSSProperties) : undefined} />
       <button type="button" className={cx("mbar-item", ui.view === "download" && "is-active")} data-tab="queue"
-        data-front={active === "queue" ? "true" : undefined} aria-haspopup="dialog" aria-expanded={ui.panel === "queue"} aria-controls="queue-panel"
+        data-front={active === "queue" ? "true" : undefined} aria-haspopup="dialog" aria-expanded={ui.panel === "queue"} aria-controls={ui.panel === "queue" ? "queue-panel" : undefined}
         onClick={() => {
           if (ui.view !== "download") return navigate("download");
           uiStore.set((s) => ({ ...s, ...closeAll, panel: s.panel === "queue" ? "none" : "queue" }));
@@ -432,7 +467,7 @@ export function MobileBar() {
       </button>
       <a className={cx("mbar-item", ui.view === "donate" && "is-active")} href="donate" data-tab="donate" id="mbar-donate"
         data-front={active === "donate" ? "true" : undefined} aria-current={ui.view === "donate" ? "page" : undefined}
-        aria-haspopup="dialog" aria-expanded={ui.panel === "tip"} aria-controls="tip-pop"
+        aria-haspopup="dialog" aria-expanded={ui.panel === "tip"} aria-controls={ui.panel === "tip" ? "tip-pop" : undefined}
         onClick={(e) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey) return;
           e.preventDefault();
