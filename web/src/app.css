@@ -1289,21 +1289,28 @@ a.ghost-btn { text-decoration: none; }
     grid-template-rows: auto auto minmax(0, 1fr);
   }
   .sheet-nav {
-    /* wrapped, not a sideways scroller: a section you cannot see is a section
-       you do not know exists, and "server" is the one people need */
-    flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 6px;
+    /* a grid, not a sideways scroller: a section you cannot see is a section
+       you do not know exists, and "server" is the one people need. seven
+       sections sit 4 + 3 in square-cornered boxes, the same shape as every
+       other control, so nothing is left alone on a third row */
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
     padding: 8px 10px;
     border-right: 0; border-bottom: 1px solid var(--stroke);
     overflow: visible;
   }
   .sheet-nav-item {
-    flex: 0 0 auto; gap: 7px; min-height: 38px;
-    padding: 5px 13px 5px 5px; border-radius: 999px;
+    justify-content: center; gap: 6px; min-width: 0; min-height: 40px;
+    padding: 0 6px; border-radius: var(--r-sm);
     border: 1px solid var(--stroke);
-    font-size: var(--fs-2);
+    font-size: var(--fs-2); white-space: nowrap;
   }
-  .sheet-nav-item .nav-ico { width: 26px; height: 26px; border-radius: 999px; }
+  .sheet-nav-item .nav-ico { width: 20px; height: 20px; border-radius: var(--r-sm); background: none; }
+  .sheet-nav-item .nav-ico svg { width: 14px; height: 14px; }
   .sheet-nav-item.is-active { border-color: transparent; }
+}
+/* four names to a row leave no room for a tile beside "appearance" */
+@media (max-width: 480px) {
+  .sheet-nav-item .nav-ico { display: none; }
 }
 
 .sheet-body {
@@ -3341,7 +3348,7 @@ a.addr-value:hover { color: var(--text); }
     will-change: transform;
     width: var(--w, 0px); height: var(--h, 48px);
     transform: translate3d(var(--x, 0px), var(--y, 6px), 0);
-    border-radius: 11px;
+    border-radius: var(--r-md);
     background: var(--surface-3);
     opacity: 0; pointer-events: none;
     transition: transform 260ms var(--ease), width 260ms var(--ease),
@@ -3354,7 +3361,7 @@ a.addr-value:hover { color: var(--text); }
     position: relative; z-index: 1;
     display: grid; justify-items: center; align-content: center; gap: 4px;
     min-height: 48px; padding: 5px 0;
-    border-radius: 11px; border: 1px solid var(--stroke);
+    border-radius: var(--r-md); border: 1px solid var(--stroke);
     background: var(--surface);
     color: var(--text-3);
     font-family: var(--mono); font-size: var(--fs-1); letter-spacing: 0.02em;
