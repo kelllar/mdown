@@ -262,6 +262,8 @@ type Engine struct {
 	cfg *Config
 	// probes for the same link share one yt-dlp process
 	flight sync.Map
+	// probeFn replaces the yt-dlp probe in tests; nil means e.probe
+	probeFn func(ctx context.Context, link string) (*Info, error)
 }
 
 func NewEngine(cfg *Config) *Engine { return &Engine{cfg: cfg} }
@@ -293,6 +295,9 @@ type flightCall struct {
 // probeSlots caps concurrent probe processes across all callers.
 var probeSlots = make(chan struct{}, 4)
 
+// probeSlotWait is how long a probe waits for a slot before answering busy.
+var probeSlotWait = 60 * time.Second
+
 func (e *Engine) Probe(ctx context.Context, link string) (*Info, error) {
 	if v := InfoCache.get(link); v != nil {
 		return v, nil
@@ -312,17 +317,24 @@ func (e *Engine) Probe(ctx context.Context, link string) (*Info, error) {
 		close(call.done)
 	}()
 	// a probe is shared, so it must not die with the first caller's connection,
-	// and only a few run at once (each can hold tens of MB of yt-dlp output)
+	// and only a few run at once (each can hold tens of MB of yt-dlp output);
+	// the wait for a slot is shared too, so it has its own clock
+	wctx, wcancel := context.WithTimeout(context.WithoutCancel(ctx), probeSlotWait)
+	defer wcancel()
 	select {
 	case probeSlots <- struct{}{}:
 		defer func() { <-probeSlots }()
-	case <-ctx.Done():
-		call.err = ctx.Err()
+	case <-wctx.Done():
+		call.err = ErrBusy()
 		return nil, call.err
 	}
 	pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Duration(e.cfg.ProbeTimeout*2+5)*time.Second)
 	defer cancel()
-	call.info, call.err = e.probe(pctx, link)
+	probe := e.probe
+	if e.probeFn != nil {
+		probe = e.probeFn
+	}
+	call.info, call.err = probe(pctx, link)
 	if call.err == nil {
 		InfoCache.put(link, call.info)
 	}

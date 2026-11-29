@@ -2,6 +2,7 @@ package mdown
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -73,6 +74,8 @@ type Jobs struct {
 	stop     chan struct{}
 
 	freeBytes func() int64
+	// diskFn is toDisk; tests replace it with a fake
+	diskFn func(ctx context.Context, link, title string, o DownloadOptions) (*Tunnel, error)
 }
 
 func NewJobs(cfg *Config, engine *Engine) (*Jobs, error) {
@@ -93,6 +96,7 @@ func NewJobs(cfg *Config, engine *Engine) (*Jobs, error) {
 		}
 		return int64(st.Bavail) * int64(st.Bsize)
 	}
+	j.diskFn = j.toDisk
 	return j, nil
 }
 
@@ -301,26 +305,46 @@ func (j *Jobs) Fallback(ctx context.Context, t *Tunnel) error {
 	if t.failErr != nil {
 		return t.failErr
 	}
-	// a fallback is a whole new download: it counts against the daily cap
-	if err := j.claimDaily(); err != nil {
-		return err
-	}
 	release, err := j.acquire(ctx)
 	if err != nil {
 		return err
 	}
 	defer release()
-	disk, err := j.toDisk(ctx, t.Link, t.Title, t.Opts)
+	// a fallback is a whole new download: it counts against the daily cap,
+	// claimed only once a slot is held so a cancelled wait costs nothing
+	if err := j.claimDaily(); err != nil {
+		return err
+	}
+	// the download is shared by every fetch of this tunnel, so it must not die
+	// with the connection of whichever client happened to start it
+	disk, err := j.diskFn(context.WithoutCancel(ctx), t.Link, t.Title, t.Opts)
 	if err != nil {
-		t.failErr = err
+		if permanentFailure(err) {
+			t.failErr = err
+		}
 		return err
 	}
 	j.mu.Lock()
 	delete(j.tunnels, disk.Token) // the file belongs to the original token now
+	t.ReadyAt = time.Now()        // the TTL starts with the file, not the plan
 	j.mu.Unlock()
 	t.Path, t.Size, t.Plan = disk.Path, disk.Size, nil
 	t.Filename = disk.Filename
 	return nil
+}
+
+// permanentFailure says whether retrying the same download is pointless:
+// the source refused it (a 4xx). Cancellation, timeouts, rate limits and
+// server-side trouble such as low disk may pass, so they are not remembered.
+func permanentFailure(err error) bool {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return false
+	}
+	var api *APIError
+	if !errors.As(err, &api) {
+		return false
+	}
+	return api.Status >= 400 && api.Status < 500 && api.Status != 408 && api.Status != 429
 }
 
 func (j *Jobs) put(t *Tunnel) {

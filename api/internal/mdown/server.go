@@ -244,13 +244,19 @@ func (s *Server) clientIP(r *http.Request) string {
 
 // bucketIP groups an IPv6 address by its /64: one home or phone gets a whole
 // /64, so per-address limits would otherwise be a fresh bucket per request.
+// An IPv4-mapped address (::ffff:a.b.c.d) is the IPv4 client it maps.
 func bucketIP(ip string) string {
-	if a, err := netip.ParseAddr(ip); err == nil && a.Is6() && !a.Is4In6() {
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	a = a.Unmap().WithZone("")
+	if a.Is6() {
 		if p, err := a.Prefix(64); err == nil {
 			return p.String()
 		}
 	}
-	return ip
+	return a.String()
 }
 
 func (s *Server) cors(w http.ResponseWriter, r *http.Request) {
@@ -636,13 +642,20 @@ func (s *Server) instanceInfo(w http.ResponseWriter, r *http.Request) {
 	}, nil)
 }
 
+// readTools and ytdlpVersion run subprocesses outside toolsMu, so a slow
+// tool check never holds up every other health request behind the lock.
 func (s *Server) readTools() map[string]bool {
 	s.toolsMu.Lock()
-	defer s.toolsMu.Unlock()
-	if s.tools == nil || time.Since(s.toolsAt) > 120*time.Second {
-		s.tools = s.engine.ToolsAvailable()
-		s.toolsAt = time.Now()
+	stale := s.tools == nil || time.Since(s.toolsAt) > 120*time.Second
+	s.toolsMu.Unlock()
+	if stale {
+		fresh := s.engine.ToolsAvailable()
+		s.toolsMu.Lock()
+		s.tools, s.toolsAt = fresh, time.Now()
+		s.toolsMu.Unlock()
 	}
+	s.toolsMu.Lock()
+	defer s.toolsMu.Unlock()
 	out := map[string]bool{}
 	for k, v := range s.tools {
 		out[k] = v
@@ -652,11 +665,16 @@ func (s *Server) readTools() map[string]bool {
 
 func (s *Server) ytdlpVersion() string {
 	s.toolsMu.Lock()
-	defer s.toolsMu.Unlock()
-	if s.version == "" || time.Since(s.versionAt) > time.Hour {
-		s.version = s.engine.YtdlpVersion()
-		s.versionAt = time.Now()
+	stale := s.version == "" || time.Since(s.versionAt) > time.Hour
+	s.toolsMu.Unlock()
+	if stale {
+		fresh := s.engine.YtdlpVersion()
+		s.toolsMu.Lock()
+		s.version, s.versionAt = fresh, time.Now()
+		s.toolsMu.Unlock()
 	}
+	s.toolsMu.Lock()
+	defer s.toolsMu.Unlock()
 	return s.version
 }
 
@@ -959,10 +977,10 @@ func (s *Server) boardEdit(w http.ResponseWriter, r *http.Request, op func(strin
 // the tunnel
 // ---------------------------------------------------------------------------
 
-func (s *Server) fileHeaders(w http.ResponseWriter, r *http.Request, t *Tunnel, mime string) {
+func (s *Server) fileHeaders(w http.ResponseWriter, r *http.Request, filename, mime string) {
 	h := w.Header()
 	h.Set("Content-Type", mime)
-	h.Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(t.Filename))
+	h.Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(filename))
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
@@ -983,8 +1001,10 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request, token strin
 	if _, ok := s.limit(w, r, s.tunnelLimiter, "too_many_downloads"); !ok {
 		return nil
 	}
-	if plan, path, _ := t.snapshot(); plan != nil && path == "" {
-		done, err := s.serveStream(w, r, t)
+	// the fallback rewrites Plan, Path and Filename: read them only through
+	// snapshot, never straight off the tunnel
+	if plan, path, name := t.snapshot(); plan != nil && path == "" {
+		done, err := s.serveStream(w, r, t.Token, plan, name)
 		if done || err != nil {
 			return err
 		}
@@ -993,7 +1013,7 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request, token strin
 			return s.engineFailure(err)
 		}
 	}
-	_, path, _ := t.snapshot()
+	_, path, name := t.snapshot()
 	f, err := os.Open(path)
 	if err != nil {
 		return ErrNotFound()
@@ -1003,7 +1023,7 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request, token strin
 	if err != nil {
 		return ErrNotFound()
 	}
-	s.fileHeaders(w, r, t, mimeFor(strings.TrimPrefix(filepath.Ext(path), ".")))
+	s.fileHeaders(w, r, name, mimeFor(strings.TrimPrefix(filepath.Ext(path), ".")))
 	// ServeContent answers Range (resume after a dropped connection) and uses
 	// sendfile under the hood
 	http.ServeContent(w, r, "", time.Time{}, f)
@@ -1016,10 +1036,9 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request, token strin
 
 // serveStream returns done=true when the response was handled (sent or
 // aborted), and done=false when nothing was sent and the disk path should run.
-func (s *Server) serveStream(w http.ResponseWriter, r *http.Request, t *Tunnel) (bool, error) {
-	p := t.Plan
+func (s *Server) serveStream(w http.ResponseWriter, r *http.Request, token string, p *Plan, filename string) (bool, error) {
 	if r.Method == http.MethodHead {
-		s.fileHeaders(w, r, t, p.MIME)
+		s.fileHeaders(w, r, filename, p.MIME)
 		if p.Estimate > 0 {
 			w.Header().Set("Estimated-Content-Length", strconv.FormatInt(p.Estimate, 10))
 		}
@@ -1033,7 +1052,7 @@ func (s *Server) serveStream(w http.ResponseWriter, r *http.Request, t *Tunnel) 
 	defer release()
 
 	head := func(status int, length int64, contentRange string) {
-		s.fileHeaders(w, r, t, p.MIME)
+		s.fileHeaders(w, r, filename, p.MIME)
 		h := w.Header()
 		if p.Kind == "proxy" {
 			h.Set("Accept-Ranges", "bytes")
@@ -1072,7 +1091,7 @@ func (s *Server) serveStream(w http.ResponseWriter, r *http.Request, t *Tunnel) 
 		log.Printf("stream: aborted after %d bytes: %s", n, RedactLog(err.Error()))
 		panic(http.ErrAbortHandler)
 	}
-	s.jobs.MarkServed(t.Token)
+	s.jobs.MarkServed(token)
 	return true, nil
 }
 
