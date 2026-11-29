@@ -66,8 +66,17 @@ function Modes() {
     <div className="mode-group">
       <div className="modes" role="radiogroup" aria-label="Download mode" id="modes" ref={group}>
         <span className="mode-glider" aria-hidden="true" />
-        {items.map(({ m, title, icon }) => (
-          <button key={m} type="button" className="mode" data-mode={m} role="radio" aria-checked={mode === m} title={title} onClick={() => pick(m)}>
+        {items.map(({ m, title, icon }, i) => (
+          <button key={m} type="button" className="mode" data-mode={m} role="radio" aria-checked={mode === m} title={title} onClick={() => pick(m)}
+            tabIndex={mode === m || (i === 0 && !items.some((x) => x.m === mode)) ? 0 : -1}
+            onKeyDown={(e) => {
+              const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+              if (!step) return;
+              e.preventDefault();
+              const next = (i + step + items.length) % items.length;
+              pick(items[next]!.m);
+              group.current?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+            }}>
             {icon}
             <span className="mode-name">{m}</span>
           </button>

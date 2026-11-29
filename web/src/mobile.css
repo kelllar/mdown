@@ -505,3 +505,6 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 @media (max-width: 400px) {
   .recent-label { display: none; }
 }
+
+/* phones: the page under an open panel or sheet stays put */
+html.is-locked, html.is-locked body { overflow: hidden; overscroll-behavior: none; }

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { apiEndpoint, checkInstance } from "./api";
+import { isPhone, PHONE_QUERY } from "./constants";
 import { modalStore, submitUrls } from "./queue";
 import { composerStore, setPanel, settingsStore, toastStore, uiStore, useStore } from "./store";
 import { navigate, onNav } from "./routing";
@@ -106,6 +107,20 @@ function useBackClosesLayers() {
       history.back();
     }
   }, [open]);
+  // phones: the page under a panel or sheet does not scroll (a class on <html>,
+  // so Modal's own lock on body is left alone)
+  useEffect(() => {
+    const root = document.documentElement;
+    const sync = () => root.classList.toggle("is-locked", layer && isPhone());
+    sync();
+    if (!layer || typeof matchMedia !== "function") return () => root.classList.remove("is-locked");
+    const mq = matchMedia(PHONE_QUERY);
+    mq.addEventListener?.("change", sync);
+    return () => {
+      mq.removeEventListener?.("change", sync);
+      root.classList.remove("is-locked");
+    };
+  }, [layer]);
 }
 
 export function App() {

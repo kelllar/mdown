@@ -6,6 +6,10 @@ import { IconArrow, IconCard, IconCheck, IconClose, IconCopy, IconHeart, Svg } f
 import { copyText, cx } from "../util";
 import { createStore } from "../store";
 import { queueStore } from "../queue";
+import { useFocusReturn } from "./Header";
+
+/** set by the nudge: the jar it opens takes focus on its close button */
+let focusCloseOnOpen = false;
 
 /* ------------------------------------------------------------------ */
 /* the tip jar popover: card, coins, and the way to the full page      */
@@ -33,6 +37,7 @@ function CoinRow({ id, label, value }: { id: string; label: string; value: strin
 export function TipPop({ anchor }: { anchor: React.RefObject<HTMLElement | null> }) {
   const open = useStore(uiStore, (s) => s.panel === "tip");
   const pop = useRef<HTMLDivElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
   const [mounted, setMounted] = useState(open);
   useEffect(() => {
     if (open) return setMounted(true);
@@ -56,6 +61,17 @@ export function TipPop({ anchor }: { anchor: React.RefObject<HTMLElement | null>
       document.removeEventListener("keydown", onKey);
     };
   }, [open, anchor]);
+
+  // focus goes back to the heart (or the phone bar's donate tab) on close
+  useFocusReturn(open, [pop], () => {
+    const a = anchor.current;
+    return a && a.getClientRects().length ? a : document.querySelector<HTMLElement>('.mobile-bar [data-tab="donate"]');
+  });
+  useEffect(() => {
+    if (!open || !mounted || !focusCloseOnOpen) return;
+    focusCloseOnOpen = false;
+    close.current?.focus({ preventScroll: true });
+  }, [open, mounted]);
 
   // a desktop dropdown hangs under the heart, kept on screen; a phone sheet sits above the bar
   useEffect(() => {
@@ -85,7 +101,7 @@ export function TipPop({ anchor }: { anchor: React.RefObject<HTMLElement | null>
     <div ref={pop} className={cx("tp", !open && "is-closing")} id="tip-pop" role="dialog" aria-label="tip jar">
       <div className="tp-head">
         <span className="tp-title"><span className="tp-dot" aria-hidden="true" />tip jar</span>
-        <button type="button" className="tp-close" aria-label="close tip jar" onClick={() => setPanel("none")}><IconClose /></button>
+        <button ref={close} type="button" className="tp-close" aria-label="close tip jar" onClick={() => setPanel("none")}><IconClose /></button>
       </div>
       <p className="tp-lede">no ads, no accounts. a tip keeps the server running and buys nothing else.</p>
       {DONATE.stripe && (
@@ -114,7 +130,7 @@ export function TipButton() {
   return (
     <>
       <button ref={ref} type="button" className="icon-btn labeled donate-btn" id="open-donate-top" title="leave a tip"
-        aria-haspopup="dialog" aria-expanded={open} aria-controls="tip-pop" onClick={() => togglePanel("tip")}>
+        aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? "tip-pop" : undefined} onClick={() => togglePanel("tip")}>
         <IconHeart /><span>tip</span>
       </button>
       <TipPop anchor={ref} />
@@ -179,18 +195,29 @@ export function TipNudge() {
   const busy = active || panel;
   // the ten seconds count only while it is on screen: in a batch it waits for
   // the last download, then shows, instead of timing out unseen
+  // and pause while a pointer rests on it or focus is inside it
+  const [held, setHeld] = useState({ hover: false, focus: false });
   const visible = show && !busy;
+  const paused = held.hover || held.focus;
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) setHeld({ hover: false, focus: false });
+  }, [visible]);
+  useEffect(() => {
+    if (!visible || paused) return;
     const t = setTimeout(() => nudgeStore.set(false), 10000);
     return () => clearTimeout(t);
-  }, [visible]);
+  }, [visible, paused]);
   if (!show || busy || !DONATE.enabled) return null;
   return (
-    <div className="tn" role="status">
+    <div className="tn" role="status"
+      onPointerEnter={(e) => e.pointerType === "mouse" && setHeld((h) => ({ ...h, hover: true }))}
+      onPointerLeave={() => setHeld((h) => ({ ...h, hover: false }))}
+      onFocus={() => setHeld((h) => ({ ...h, focus: true }))}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setHeld((h) => ({ ...h, focus: false }))}>
       <button type="button" className="tn-tip" onClick={() => {
         nudgeStore.set(false);
         quiet(30 * 24);
+        focusCloseOnOpen = true;
         uiStore.set((s) => ({ ...s, panel: "tip" }));
       }}><IconHeart /><span>leave a tip</span></button>
       <button type="button" className="tn-close" aria-label="dismiss" onClick={() => {
