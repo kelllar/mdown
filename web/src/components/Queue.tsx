@@ -3,7 +3,7 @@ import { ICONS } from "../status-icons";
 import { loadMarks, markFor, marksStore } from "../service-marks";
 import {
   cancelAll, cancelItem, clearFinished, progressOf, FINISHED, modalStore, openSource, queueStore, queueSummary, removeItem, reportable,
-  retryFailed, retryItem, saveAllReady, saveBlob, shareItem, switchToAlternative, type QueueItem,
+  retryFailed, retryItem, saveAllReady, saveBlob, shareItem, switchToAlternative, analyzeMusic, canAnalyzeMusic, type QueueItem,
 } from "../queue";
 import { settingsStore, setPanel, toast, useStore } from "../store";
 import { clockTime, copyText, cx, etaText, formatBytes } from "../util";
@@ -78,6 +78,36 @@ function metaFor(item: QueueItem): { text: string; err: boolean }[] {
   return parts;
 }
 
+/** key, Camelot and tempo under a finished row; a tap copies all three */
+function MusicLine({ item }: { item: QueueItem }) {
+  const m = item.music;
+  const finished = item.status === "ready" || item.status === "done";
+  if (!finished) return null;
+  if (m?.state === "busy") {
+    return <div className="q-music is-busy" role="status"><span className="q-music-pulse" aria-hidden="true" />reading key and bpm</div>;
+  }
+  if (m?.state === "done") {
+    const text = [m.key, m.camelot, m.bpm ? m.bpm + " BPM" : ""].filter(Boolean).join(" · ");
+    const title = "copy key and BPM" + (m.alt ? " (half or double time: " + m.alt + " BPM)" : "");
+    return (
+      <div className="q-music">
+        <button type="button" className="q-music-tag" title={title} aria-label={"copy: " + text}
+          onClick={() => void copyText(text).then((ok) => toast(ok ? "Copied " + text : "Couldn't copy", ok ? "info" : "warn"))}>
+          {m.key && <span className="q-music-key">{m.key}</span>}
+          {m.camelot && <span className="q-music-cam">{m.camelot}</span>}
+          {m.bpm ? <span className="q-music-bpm">{m.bpm}<small>bpm</small></span> : null}
+        </button>
+      </div>
+    );
+  }
+  if (m?.state === "none" || !canAnalyzeMusic(item)) return null;
+  return (
+    <div className="q-music">
+      <button type="button" className="q-music-ask" onClick={() => void analyzeMusic(item)}>find key and bpm</button>
+    </div>
+  );
+}
+
 function Btn({ label, onClick, children, className }: { label: string; onClick: () => void; children: React.ReactNode; className?: string }) {
   return (
     <button type="button" className={cx("icon-btn", className)} title={label} aria-label={label} onClick={onClick}>
@@ -131,6 +161,7 @@ const Row = memo(function Row({ item }: { item: QueueItem; v: number }) {
             ))}
           </div>
         </div>
+        <MusicLine item={item} />
       </div>
       <div className="q-actions">
         {["working", "downloading", "queued"].includes(item.status) && (

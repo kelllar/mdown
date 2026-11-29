@@ -63,7 +63,18 @@ export interface QueueItem {
   waitUntil?: number;
   /** the highest percentage shown so far, so the number never steps back */
   peak?: number;
+  /** key and tempo of a saved file, found in the browser */
+  music?: MusicInfo;
   fresh: number;
+}
+
+export interface MusicInfo {
+  state: "busy" | "done" | "none";
+  key?: string;
+  camelot?: string;
+  bpm?: number;
+  /** the other reading of the same beat: half or double time */
+  alt?: number;
 }
 
 export interface QueueState {
@@ -685,7 +696,55 @@ async function downloadTunnel(item: QueueItem, url: string, filename: string): P
   item.size = blob.size;
   item.indeterminate = false;
   setStatus(item, "ready", "ready");
+  if (looksLikeAudio(item, blob)) void analyzeMusic(item);
   await afterReady(item, blob);
+}
+
+/* ------------------------------------------------------------------ */
+/* key and BPM: audio files on their own, video files on request       */
+/* ------------------------------------------------------------------ */
+
+const AUDIO_EXT = /\.(mp3|m4a|aac|opus|ogg|oga|wav|flac|weba)$/i;
+/** decoding is held to files a phone can decode without trouble */
+const MUSIC_MAX_BYTES = 120 * 1024 * 1024;
+const MUSIC_MAX_SECONDS = 20 * 60;
+
+function looksLikeAudio(item: QueueItem, blob: Blob): boolean {
+  return item.mode === "audio" || blob.type.startsWith("audio/") || AUDIO_EXT.test(item.filename);
+}
+
+export function canAnalyzeMusic(item: QueueItem): boolean {
+  return !!item.blob && item.mode !== "mute" && item.blob.size <= MUSIC_MAX_BYTES && !(item.duration > MUSIC_MAX_SECONDS);
+}
+
+export async function analyzeMusic(item: QueueItem): Promise<void> {
+  const blob = item.blob;
+  if (!blob || !canAnalyzeMusic(item) || item.music?.state === "busy" || item.music?.state === "done") return;
+  item.music = { state: "busy" };
+  bump();
+  let info: MusicInfo = { state: "none" };
+  try {
+    const { analyzeBlob } = await import("./music/analyze");
+    const { keyName, camelot } = await import("./music/engine");
+    const r = await analyzeBlob(blob);
+    if (r) {
+      info = { state: "done" };
+      // weak readings are left out rather than shown as fact
+      if (r.keyConfidence > 0.05) {
+        info.key = keyName(r.tonic, r.minor);
+        info.camelot = camelot(r.tonic, r.minor);
+      }
+      if (r.bpm && r.bpmConfidence > 0.15) {
+        info.bpm = Math.round(r.bpm);
+        info.alt = Math.round(r.bpm >= 110 ? r.bpm / 2 : r.bpm * 2);
+      }
+      if (!info.key && !info.bpm) info = { state: "none" };
+    }
+  } catch {
+    info = { state: "none" };
+  }
+  item.music = info;
+  bump();
 }
 
 async function afterReady(item: QueueItem, blob: Blob | null): Promise<void> {

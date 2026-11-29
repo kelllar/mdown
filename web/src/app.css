@@ -58,8 +58,8 @@
 
   --label: var(--fs-1);
   --label-track: 0;
-  --h: 32px;
-  --h-sm: 26px;
+  --h: 34px;
+  --h-sm: 28px;
 
   --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.02) inset;
   --shadow-2: 0 24px 60px -50px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.03) inset;
@@ -81,12 +81,12 @@
   --z-skip: 200;
 
   /* one type scale for the whole site: 11 / 12 / 13 / 14 / 15 / 18 */
-  --fs-1: 0.6875rem;
-  --fs-2: 0.75rem;
-  --fs-3: 0.8125rem;
-  --fs-4: 0.875rem;
-  --fs-5: 0.9375rem;
-  --fs-6: 1.125rem;
+  --fs-1: 0.75rem;
+  --fs-2: 0.8125rem;
+  --fs-3: 0.875rem;
+  --fs-4: 0.9375rem;
+  --fs-5: 1rem;
+  --fs-6: 1.25rem;
 }
 
 [data-theme="light"] {
@@ -760,9 +760,37 @@ a.ghost-btn { text-decoration: none; }
 .q-save:hover { background: var(--surface-3); border-color: color-mix(in srgb, var(--text) 40%, transparent); }
 .q-save:active { translate: 0 1px; }
 .q-save:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-@media (hover: none) { .q-save { height: 32px; padding: 0 12px 0 10px; font-size: var(--fs-2); } }
+@media (hover: none) { .q-save { height: 36px; padding: 0 12px 0 10px; font-size: var(--fs-2); } }
 
 .q-err { color: var(--err); }
+
+/* key, Camelot and tempo: one segmented tag under the meta line; a tap copies it */
+.q-music { display: flex; align-items: center; min-height: var(--h-sm); margin-top: 6px; font-family: var(--mono); font-size: var(--fs-1); color: var(--text-3); }
+.q-music.is-busy { gap: 8px; }
+.q-music-pulse { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: q-music-pulse 1.1s var(--ease-in-out) infinite alternate; }
+@keyframes q-music-pulse { from { opacity: 0.25; transform: scale(0.8); } to { opacity: 0.9; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .q-music-pulse { animation: none; opacity: 0.6; } }
+.q-music-tag {
+  display: inline-flex; align-items: stretch; height: var(--h-sm); max-width: 100%;
+  padding: 0; border: 1px solid var(--stroke-2); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--text-2);
+  font: inherit; cursor: copy; overflow: hidden;
+  transition: background var(--speed), border-color var(--speed);
+}
+.q-music-tag > span { display: inline-flex; align-items: center; gap: 3px; padding: 0 9px; white-space: nowrap; }
+.q-music-tag > span + span { border-left: 1px solid var(--stroke); }
+.q-music-key { color: var(--text); }
+.q-music-bpm small { font-size: inherit; color: var(--text-3); }
+.q-music-tag:hover { background: var(--surface-2); border-color: var(--stroke-strong); }
+.q-music-tag:focus-visible, .q-music-ask:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.q-music-ask {
+  height: var(--h-sm); padding: 0; border: 0; background: none;
+  font: inherit; color: var(--text-3); cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--stroke-2); text-underline-offset: 3px;
+  transition: color var(--speed), text-decoration-color var(--speed);
+}
+.q-music-ask:hover { color: var(--text); text-decoration-color: currentColor; }
+@media (hover: none) { .q-music-tag, .q-music-ask { height: 36px; } .q-music { font-size: var(--fs-2); } }
 
 /* actions on the whole list: their own row under the head, so the head never wraps */
 .dock-batch {
