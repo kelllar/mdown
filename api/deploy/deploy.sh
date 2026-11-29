@@ -4,7 +4,7 @@
 #   api/deploy/deploy.sh <ip> stage      # run beside the live API on 127.0.0.1:9100
 #   api/deploy/deploy.sh <ip> smoke      # real downloads against the staging copy
 #   api/deploy/deploy.sh <ip> switch     # make it the live API on :9000
-#   api/deploy/deploy.sh <ip> rollback   # back to the Python API
+#   api/deploy/deploy.sh <ip> rollback   # back to the Go build before the last switch
 #
 # The VM needs what server/deploy/install.sh already set up: the mdown user,
 # /etc/mdown/api.env, the yt-dlp venv, ffmpeg and Caddy. Nothing else changes.
@@ -106,32 +106,69 @@ REMOTE
     build_and_copy
     "${SSH[@]}" 'bash -s' <<'REMOTE'
 set -euo pipefail
-# keep the Python unit for a rollback
-if [ ! -f /etc/systemd/system/mdown-api-python.service ] && grep -q mdown_api /etc/systemd/system/mdown-api.service; then
-  cp /etc/systemd/system/mdown-api.service /etc/systemd/system/mdown-api-python.service
-fi
-mv /opt/mdown/bin/mdown-api.new /opt/mdown/bin/mdown-api
-install -m 0644 /opt/mdown/bin/mdown-api-go.service /etc/systemd/system/mdown-api.service
+BIN=/opt/mdown/bin
+healthy() { # up to 15 s for the service to answer "ok"
+  for _ in $(seq 15); do
+    curl -s -m 3 http://127.0.0.1:9000/health | grep -q '"status":"ok"' && return 0
+    sleep 1
+  done
+  return 1
+}
+# the build being replaced is kept for a rollback
+[ -f "$BIN/mdown-api" ] && cp -p "$BIN/mdown-api" "$BIN/mdown-api.prev"
+mv "$BIN/mdown-api.new" "$BIN/mdown-api"
+install -m 0644 "$BIN/mdown-api-go.service" /etc/systemd/system/mdown-api.service
 systemctl stop mdown-go-staging 2>/dev/null || true
 # a stray copy started outside systemd would keep port 9000 from the service
-pkill -f '^/opt/mdown/bin/mdown-api.new' 2>/dev/null || true
+pkill -f "^$BIN/mdown-api.new" 2>/dev/null || true
 systemctl daemon-reload
 systemctl restart mdown-api
-sleep 2
+if ! healthy; then
+  # never leave the site down: put the last build back
+  echo "!! the new build did not report ok; restoring the previous one"
+  if [ -f "$BIN/mdown-api.prev" ]; then
+    # a new file renamed into place: the running one cannot be written over
+    cp -p "$BIN/mdown-api.prev" "$BIN/mdown-api.tmp" && mv -f "$BIN/mdown-api.tmp" "$BIN/mdown-api"
+    systemctl restart mdown-api
+    healthy && echo "previous build restored" || echo "!! the previous build is not ok either: check journalctl -u mdown-api"
+  fi
+  curl -s http://127.0.0.1:9000/health; echo
+  exit 1
+fi
 systemctl --no-pager --lines=8 status mdown-api || true
 curl -s http://127.0.0.1:9000/health; echo
 REMOTE
     ;;
   rollback)
+    # swaps the live build with the one before the last switch, so a second
+    # rollback undoes the first; the Python API is gone from this VM
     "${SSH[@]}" 'bash -s' <<'REMOTE'
 set -euo pipefail
-[ -f /etc/systemd/system/mdown-api-python.service ] || { echo "no python unit saved"; exit 1; }
-cp /etc/systemd/system/mdown-api-python.service /etc/systemd/system/mdown-api.service
-systemctl daemon-reload
+BIN=/opt/mdown/bin
+healthy() {
+  for _ in $(seq 15); do
+    curl -s -m 3 http://127.0.0.1:9000/health | grep -q '"status":"ok"' && return 0
+    sleep 1
+  done
+  return 1
+}
+[ -f "$BIN/mdown-api.prev" ] || { echo "no previous build saved: nothing to roll back to (the live build is unchanged)"; exit 1; }
+mv "$BIN/mdown-api" "$BIN/mdown-api.swap"
+mv "$BIN/mdown-api.prev" "$BIN/mdown-api"
+mv "$BIN/mdown-api.swap" "$BIN/mdown-api.prev"
 systemctl restart mdown-api
-sleep 2
+if ! healthy; then
+  echo "!! the previous build did not report ok; putting the newer one back"
+  mv "$BIN/mdown-api" "$BIN/mdown-api.swap"
+  mv "$BIN/mdown-api.prev" "$BIN/mdown-api"
+  mv "$BIN/mdown-api.swap" "$BIN/mdown-api.prev"
+  systemctl restart mdown-api
+  healthy || echo "!! not ok either: check journalctl -u mdown-api"
+  curl -s http://127.0.0.1:9000/health; echo
+  exit 1
+fi
+systemctl --no-pager --lines=5 status mdown-api || true
 curl -s http://127.0.0.1:9000/health; echo
 REMOTE
     ;;
-  *) echo "unknown step: $STEP"; exit 1 ;;
 esac
