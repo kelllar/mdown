@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -33,12 +34,15 @@ var errTimedOut = &EngineError{Msg: "timed out"}
 
 // run executes argv (never a shell) in its own process group, so a timeout
 // kills yt-dlp and the ffmpeg it spawned, not only the parent.
-func run(ctx context.Context, argv []string, timeout time.Duration, env []string, limit int) (int, []byte, string, error) {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+func run(parent context.Context, argv []string, timeout time.Duration, env []string, limit int) (int, []byte, string, error) {
+	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Env = append(baseEnv(), env...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	// a grandchild that outlives the tool keeps its stdout open; do not wait
+	// on that pipe forever
+	cmd.WaitDelay = pipeGrace
 	var out, errb bytes.Buffer
 	cmd.Stdout = &limitedBuffer{buf: &out, max: limit}
 	cmd.Stderr = &limitedBuffer{buf: &errb, max: 256 * 1024}
@@ -50,7 +54,12 @@ func run(ctx context.Context, argv []string, timeout time.Duration, env []string
 	select {
 	case err := <-done:
 		code := 0
-		if err != nil {
+		if errors.Is(err, exec.ErrWaitDelay) {
+			// the tool is done but something it started still holds the pipe:
+			// that process belongs to the job, and the job is over
+			killGroup(cmd)
+			code = cmd.ProcessState.ExitCode()
+		} else if err != nil {
 			code = -1
 			var ee *exec.ExitError
 			if errors.As(err, &ee) {
@@ -61,17 +70,26 @@ func run(ctx context.Context, argv []string, timeout time.Duration, env []string
 	case <-ctx.Done():
 		killGroup(cmd)
 		<-done
+		// a caller that went away is not a timeout: it must not read as a 504
+		// or be remembered as a failed download
+		if errors.Is(parent.Err(), context.Canceled) {
+			return -1, nil, errb.String(), context.Canceled
+		}
 		return -1, nil, errb.String(), errTimedOut
 	}
 }
+
+// killGroup kills the process and everything it started. The child leads its
+// own group (Setpgid), so the group id is its pid; asking the kernel for it
+// fails once the leader has exited, which would leave its children running.
+// pipeGrace is how long run waits for output pipes after the tool exits.
+var pipeGrace = 5 * time.Second
 
 func killGroup(cmd *exec.Cmd) {
 	if cmd.Process == nil {
 		return
 	}
-	if pgid, err := syscall.Getpgid(cmd.Process.Pid); err == nil {
-		_ = syscall.Kill(-pgid, syscall.SIGKILL)
-	} else {
+	if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL); err != nil {
 		_ = cmd.Process.Kill()
 	}
 }
@@ -211,8 +229,10 @@ type Info struct {
 	Ext        string
 	Extractor  string
 	WebpageURL string
-	Subtitles  map[string][]Subtitle
-	At         time.Time
+	// RawPath is yt-dlp's full JSON on disk, for a single item; "" if none
+	RawPath   string
+	Subtitles map[string][]Subtitle
+	At        time.Time
 }
 
 type infoCache struct {
@@ -251,11 +271,12 @@ func (c *infoCache) put(key string, v *Info) {
 	c.data[key] = v
 }
 
-// Reset empties the cache (tests).
+// Reset empties the cache and the refusals beside it (tests).
 func (c *infoCache) Reset() {
 	c.mu.Lock()
 	c.data = map[string]*Info{}
 	c.mu.Unlock()
+	probeRefusals.Reset()
 }
 
 type Engine struct {
@@ -295,8 +316,10 @@ type flightCall struct {
 }
 
 // Probe extracts metadata once. Concurrent calls for one link share a single
-// yt-dlp process, and a result is reused for two minutes, so the probe the
+// yt-dlp process, and a result is reused for five minutes, so the probe the
 // page runs while a link is typed makes the later download instant to start.
+// A refusal the source states plainly (private, removed, login) is reused
+// for a minute, so a page that probes again does not start yt-dlp again.
 // probeSlots caps concurrent probe processes across all callers.
 var probeSlots = make(chan struct{}, 4)
 
@@ -306,6 +329,9 @@ var probeSlotWait = 60 * time.Second
 func (e *Engine) Probe(ctx context.Context, link string) (*Info, error) {
 	if v := InfoCache.get(link); v != nil {
 		return v, nil
+	}
+	if err := probeRefusals.get(link); err != nil {
+		return nil, err
 	}
 	call := &flightCall{done: make(chan struct{})}
 	if existing, loaded := e.flight.LoadOrStore(link, call); loaded {
@@ -342,8 +368,70 @@ func (e *Engine) Probe(ctx context.Context, link string) (*Info, error) {
 	call.info, call.err = probe(pctx, link)
 	if call.err == nil {
 		InfoCache.put(link, call.info)
+	} else {
+		probeRefusals.put(link, call.err)
 	}
 	return call.info, call.err
+}
+
+// refusalCache remembers a classified probe failure for a short while.
+type refusalCache struct {
+	mu   sync.Mutex
+	ttl  time.Duration
+	data map[string]refusal
+}
+
+type refusal struct {
+	err *APIError
+	at  time.Time
+}
+
+var probeRefusals = &refusalCache{ttl: time.Minute, data: map[string]refusal{}}
+
+func (c *refusalCache) get(link string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	r, ok := c.data[link]
+	if !ok {
+		return nil
+	}
+	if time.Since(r.at) > c.ttl {
+		delete(c.data, link)
+		return nil
+	}
+	// a copy: the handler stamps a fresh ref on what it sends
+	cp := *r.err
+	return &cp
+}
+
+// put keeps only what the source said about the link itself; timeouts, a
+// busy server and the bot wall are worth another try at once.
+func (c *refusalCache) put(link string, err error) {
+	var api *APIError
+	if !errors.As(err, &api) || api.Status != 422 {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.data) >= 512 {
+		for k, r := range c.data {
+			if time.Since(r.at) > c.ttl {
+				delete(c.data, k)
+			}
+		}
+		if len(c.data) >= 512 {
+			c.data = map[string]refusal{}
+		}
+	}
+	cp := *api
+	c.data[link] = refusal{err: &cp, at: time.Now()}
+}
+
+// Reset empties the cache (tests).
+func (c *refusalCache) Reset() {
+	c.mu.Lock()
+	c.data = map[string]refusal{}
+	c.mu.Unlock()
 }
 
 func (e *Engine) probe(ctx context.Context, link string) (*Info, error) {
@@ -384,7 +472,49 @@ func (e *Engine) probe(ctx context.Context, link string) (*Info, error) {
 	if perr != nil {
 		return nil, perr
 	}
+	if len(info.Entries) == 0 {
+		info.RawPath = e.keepInfoJSON(link, out)
+	}
 	return info, nil
+}
+
+// infoJSONTTL is how long a probe's raw JSON may stand in for a fresh
+// extraction; signed media URLs in it outlive this by hours.
+const infoJSONTTL = 10 * time.Minute
+
+// keepInfoJSON writes a probe's raw output where a disk download can load
+// it (--load-info-json) instead of extracting the same link a second time.
+func (e *Engine) keepInfoJSON(link string, raw []byte) string {
+	dir := filepath.Join(e.cacheDir(), "info")
+	if os.MkdirAll(dir, 0o700) != nil {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(link))
+	path := filepath.Join(dir, hex.EncodeToString(sum[:16])+".json")
+	if writeAtomic(path, raw) != nil {
+		return ""
+	}
+	return path
+}
+
+// writeAtomic writes a whole file or nothing: a reader never sees half.
+func writeAtomic(path string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
+	if err != nil {
+		return err
+	}
+	_, werr := f.Write(data)
+	cerr := f.Close()
+	if werr == nil {
+		werr = cerr
+	}
+	if werr == nil {
+		werr = os.Rename(f.Name(), path)
+	}
+	if werr != nil {
+		_ = os.Remove(f.Name())
+	}
+	return werr
 }
 
 // MaxPlaylistEntries caps how many entries of a playlist or channel the
@@ -392,119 +522,261 @@ func (e *Engine) probe(ctx context.Context, link string) (*Info, error) {
 // limit, so a long list costs the server no more than the same links pasted.
 const MaxPlaylistEntries = 200
 
-// ParseInfo turns yt-dlp's JSON into Info. Exported for tests.
-func ParseInfo(raw []byte, link string) (*Info, error) {
-	var doc map[string]any
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return nil, &EngineError{Msg: "metadata was not valid json"}
-	}
-	if s(doc["_type"]) == "playlist" {
-		if list, _ := doc["entries"].([]any); len(list) == 0 {
-			return nil, &EngineError{Msg: "playlist came back empty"}
+// yt-dlp's JSON is loosely typed: a number can come as a string, a list as
+// null. These readers take what they can and skip the rest, and a typed
+// decode skips the large parts nobody reads (automatic_captions, chapters,
+// fragment lists) without building maps for them.
+
+// jstr is a string, or a number or bool as its text.
+type jstr string
+
+func (v *jstr) UnmarshalJSON(b []byte) error {
+	*v = ""
+	switch {
+	case len(b) == 0 || b[0] == 'n' || b[0] == '{' || b[0] == '[':
+	case b[0] == '"':
+		var s string
+		if err := json.Unmarshal(b, &s); err != nil {
+			return err
+		}
+		*v = jstr(s)
+	case b[0] == 't' || b[0] == 'f':
+		*v = jstr(b)
+	default:
+		if f, err := strconv.ParseFloat(string(b), 64); err == nil {
+			*v = jstr(strconv.FormatFloat(f, 'f', -1, 64))
 		}
 	}
-	info := &Info{
-		ID:         s(doc["id"]),
-		Title:      s(doc["title"]),
-		Uploader:   firstNonEmpty(s(doc["uploader"]), s(doc["channel"])),
-		Thumbnail:  thumbOf(doc),
-		Duration:   num(doc["duration"]),
-		Height:     num(doc["height"]),
-		Width:      num(doc["width"]),
-		IsLive:     truthy(doc["is_live"]) || truthy(doc["was_live"]),
-		Ext:        s(doc["ext"]),
-		Extractor:  firstNonEmpty(s(doc["extractor_key"]), s(doc["extractor"])),
-		WebpageURL: firstNonEmpty(s(doc["webpage_url"]), link),
-		Subtitles:  map[string][]Subtitle{},
-		At:         time.Now(),
-	}
-	if list, ok := doc["entries"].([]any); ok {
-		for _, raw := range list {
-			entry, ok := raw.(map[string]any)
-			if !ok {
-				continue
-			}
-			u := firstNonEmpty(s(entry["webpage_url"]), s(entry["url"]))
-			if u == "" {
-				continue
-			}
-			info.Entries = append(info.Entries, Entry{URL: u, Title: s(entry["title"]), Thumb: thumbOf(entry)})
-			if len(info.Entries) >= MaxPlaylistEntries {
-				break
-			}
-		}
-	}
-	if list, ok := doc["formats"].([]any); ok {
-		for _, raw := range list {
-			m, ok := raw.(map[string]any)
-			if !ok {
-				continue
-			}
-			f := Format{
-				FormatID: s(m["format_id"]), Ext: s(m["ext"]),
-				Height: num(m["height"]), Width: num(m["width"]),
-				VCodec: s(m["vcodec"]), ACodec: s(m["acodec"]),
-				Filesize: num(m["filesize"]), FilesizeApprox: num(m["filesize_approx"]),
-				TBR: num(m["tbr"]), ABR: num(m["abr"]), VBR: num(m["vbr"]), FPS: num(m["fps"]),
-				URL: s(m["url"]), Protocol: s(m["protocol"]), Cookies: s(m["cookies"]),
-				Language: s(m["language"]), FormatNote: s(m["format_note"]), Container: s(m["container"]),
-			}
-			if f.Height == 0 && f.ACodec == "" && f.VCodec == "" {
-				continue
-			}
-			if h, ok := m["http_headers"].(map[string]any); ok {
-				f.HTTPHeaders = map[string]string{}
-				for k, v := range h {
-					f.HTTPHeaders[k] = s(v)
-				}
-			}
-			if fr, ok := m["fragments"].([]any); ok && len(fr) > 0 {
-				f.HasFragments = true
-			}
-			if d, ok := m["downloader_options"].(map[string]any); ok {
-				f.ChunkSize = int64(num(d["http_chunk_size"]))
-			}
-			info.Formats = append(info.Formats, f)
-		}
-	}
-	if subs, ok := doc["subtitles"].(map[string]any); ok {
-		for lang, raw := range subs {
-			list, _ := raw.([]any)
-			for _, item := range list {
-				m, _ := item.(map[string]any)
-				if m == nil || s(m["url"]) == "" {
-					continue
-				}
-				info.Subtitles[strings.ToLower(lang)] = append(info.Subtitles[strings.ToLower(lang)],
-					Subtitle{Ext: s(m["ext"]), URL: s(m["url"])})
-			}
-		}
-	}
-	return info, nil
+	return nil
 }
 
-func thumbOf(m map[string]any) string {
-	if t := s(m["thumbnail"]); t != "" {
-		return t
-	}
-	if list, ok := m["thumbnails"].([]any); ok && len(list) > 0 {
-		if last, ok := list[len(list)-1].(map[string]any); ok {
-			return s(last["url"])
+// jnum is a positive number, from a number or a numeric string; else 0.
+type jnum float64
+
+func (v *jnum) UnmarshalJSON(b []byte) error {
+	*v = 0
+	text := string(b)
+	if len(b) > 0 && b[0] == '"' {
+		if json.Unmarshal(b, &text) != nil {
+			return nil
 		}
+	}
+	if f, err := strconv.ParseFloat(text, 64); err == nil && f > 0 {
+		*v = jnum(f)
+	}
+	return nil
+}
+
+// jbool is true only for a literal true.
+type jbool bool
+
+func (v *jbool) UnmarshalJSON(b []byte) error {
+	*v = string(b) == "true"
+	return nil
+}
+
+// jobj is an object of type T, or nothing when the value is not an object.
+type jobj[T any] struct {
+	V  T
+	OK bool
+}
+
+func (o *jobj[T]) UnmarshalJSON(b []byte) error {
+	if len(b) == 0 || b[0] != '{' {
+		return nil
+	}
+	if err := json.Unmarshal(b, &o.V); err != nil {
+		return err
+	}
+	o.OK = true
+	return nil
+}
+
+// jlist is a list, or empty when the value is not one.
+type jlist[T any] []T
+
+func (l *jlist[T]) UnmarshalJSON(b []byte) error {
+	*l = nil
+	if len(b) == 0 || b[0] != '[' {
+		return nil
+	}
+	var out []T
+	if err := json.Unmarshal(b, &out); err != nil {
+		return err
+	}
+	*l = out
+	return nil
+}
+
+// nonEmpty is true for a list with at least one element, read without
+// decoding it (fragment lists run to thousands of entries).
+type nonEmpty bool
+
+func (v *nonEmpty) UnmarshalJSON(b []byte) error {
+	rest := bytes.TrimSpace(b[min(1, len(b)):])
+	*v = len(b) > 0 && b[0] == '[' && len(rest) > 0 && rest[0] != ']'
+	return nil
+}
+
+type rawThumb struct {
+	URL jstr `json:"url"`
+}
+
+type rawThumbs struct {
+	Thumbnail  jstr                  `json:"thumbnail"`
+	Thumbnails jlist[jobj[rawThumb]] `json:"thumbnails"`
+}
+
+func (t rawThumbs) best() string {
+	if t.Thumbnail != "" {
+		return string(t.Thumbnail)
+	}
+	if n := len(t.Thumbnails); n > 0 && t.Thumbnails[n-1].OK {
+		return string(t.Thumbnails[n-1].V.URL)
 	}
 	return ""
 }
 
-func s(v any) string {
-	switch t := v.(type) {
-	case string:
-		return t
-	case float64:
-		return strconv.FormatFloat(t, 'f', -1, 64)
-	case nil:
-		return ""
+type rawEntry struct {
+	rawThumbs
+	WebpageURL jstr `json:"webpage_url"`
+	URL        jstr `json:"url"`
+	Title      jstr `json:"title"`
+}
+
+type rawFormat struct {
+	FormatID       jstr                      `json:"format_id"`
+	Ext            jstr                      `json:"ext"`
+	Height         jnum                      `json:"height"`
+	Width          jnum                      `json:"width"`
+	VCodec         jstr                      `json:"vcodec"`
+	ACodec         jstr                      `json:"acodec"`
+	Filesize       jnum                      `json:"filesize"`
+	FilesizeApprox jnum                      `json:"filesize_approx"`
+	TBR            jnum                      `json:"tbr"`
+	ABR            jnum                      `json:"abr"`
+	VBR            jnum                      `json:"vbr"`
+	FPS            jnum                      `json:"fps"`
+	URL            jstr                      `json:"url"`
+	Protocol       jstr                      `json:"protocol"`
+	Cookies        jstr                      `json:"cookies"`
+	Language       jstr                      `json:"language"`
+	FormatNote     jstr                      `json:"format_note"`
+	Container      jstr                      `json:"container"`
+	HTTPHeaders    jobj[map[string]jstr]     `json:"http_headers"`
+	Fragments      nonEmpty                  `json:"fragments"`
+	Downloader     jobj[rawDownloaderOption] `json:"downloader_options"`
+}
+
+type rawDownloaderOption struct {
+	ChunkSize jnum `json:"http_chunk_size"`
+}
+
+type rawSubtitle struct {
+	Ext jstr `json:"ext"`
+	URL jstr `json:"url"`
+}
+
+type rawInfo struct {
+	rawThumbs
+	Type         jstr                                      `json:"_type"`
+	ID           jstr                                      `json:"id"`
+	Title        jstr                                      `json:"title"`
+	Uploader     jstr                                      `json:"uploader"`
+	Channel      jstr                                      `json:"channel"`
+	Duration     jnum                                      `json:"duration"`
+	Height       jnum                                      `json:"height"`
+	Width        jnum                                      `json:"width"`
+	IsLive       jbool                                     `json:"is_live"`
+	WasLive      jbool                                     `json:"was_live"`
+	Ext          jstr                                      `json:"ext"`
+	ExtractorKey jstr                                      `json:"extractor_key"`
+	Extractor    jstr                                      `json:"extractor"`
+	WebpageURL   jstr                                      `json:"webpage_url"`
+	Entries      jlist[jobj[rawEntry]]                     `json:"entries"`
+	Formats      jlist[jobj[rawFormat]]                    `json:"formats"`
+	Subtitles    jobj[map[string]jlist[jobj[rawSubtitle]]] `json:"subtitles"`
+}
+
+// ParseInfo turns yt-dlp's JSON into Info. Exported for tests.
+func ParseInfo(raw []byte, link string) (*Info, error) {
+	var doc rawInfo
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, &EngineError{Msg: "metadata was not valid json"}
 	}
-	return fmt.Sprint(v)
+	if doc.Type == "playlist" && len(doc.Entries) == 0 {
+		return nil, &EngineError{Msg: "playlist came back empty"}
+	}
+	info := &Info{
+		ID:         string(doc.ID),
+		Title:      string(doc.Title),
+		Uploader:   firstNonEmpty(string(doc.Uploader), string(doc.Channel)),
+		Thumbnail:  doc.best(),
+		Duration:   float64(doc.Duration),
+		Height:     float64(doc.Height),
+		Width:      float64(doc.Width),
+		IsLive:     bool(doc.IsLive) || bool(doc.WasLive),
+		Ext:        string(doc.Ext),
+		Extractor:  firstNonEmpty(string(doc.ExtractorKey), string(doc.Extractor)),
+		WebpageURL: firstNonEmpty(string(doc.WebpageURL), link),
+		Subtitles:  map[string][]Subtitle{},
+		At:         time.Now(),
+	}
+	for _, e := range doc.Entries {
+		if !e.OK {
+			continue
+		}
+		u := firstNonEmpty(string(e.V.WebpageURL), string(e.V.URL))
+		if u == "" {
+			continue
+		}
+		info.Entries = append(info.Entries, Entry{URL: u, Title: string(e.V.Title), Thumb: e.V.best()})
+		if len(info.Entries) >= MaxPlaylistEntries {
+			break
+		}
+	}
+	if len(doc.Formats) > 0 {
+		info.Formats = make([]Format, 0, len(doc.Formats))
+	}
+	for _, item := range doc.Formats {
+		if !item.OK {
+			continue
+		}
+		m := &item.V
+		f := Format{
+			FormatID: string(m.FormatID), Ext: string(m.Ext),
+			Height: float64(m.Height), Width: float64(m.Width),
+			VCodec: string(m.VCodec), ACodec: string(m.ACodec),
+			Filesize: float64(m.Filesize), FilesizeApprox: float64(m.FilesizeApprox),
+			TBR: float64(m.TBR), ABR: float64(m.ABR), VBR: float64(m.VBR), FPS: float64(m.FPS),
+			URL: string(m.URL), Protocol: string(m.Protocol), Cookies: string(m.Cookies),
+			Language: string(m.Language), FormatNote: string(m.FormatNote), Container: string(m.Container),
+			HasFragments: bool(m.Fragments),
+		}
+		if f.Height == 0 && f.ACodec == "" && f.VCodec == "" {
+			continue
+		}
+		if m.HTTPHeaders.OK {
+			f.HTTPHeaders = make(map[string]string, len(m.HTTPHeaders.V))
+			for k, v := range m.HTTPHeaders.V {
+				f.HTTPHeaders[k] = string(v)
+			}
+		}
+		if m.Downloader.OK {
+			f.ChunkSize = int64(m.Downloader.V.ChunkSize)
+		}
+		info.Formats = append(info.Formats, f)
+	}
+	for lang, list := range doc.Subtitles.V {
+		key := strings.ToLower(lang)
+		for _, item := range list {
+			if !item.OK || item.V.URL == "" {
+				continue
+			}
+			info.Subtitles[key] = append(info.Subtitles[key], Subtitle{Ext: string(item.V.Ext), URL: string(item.V.URL)})
+		}
+	}
+	return info, nil
 }
 
 func num(v any) float64 {
@@ -519,11 +791,6 @@ func num(v any) float64 {
 		}
 	}
 	return 0
-}
-
-func truthy(v any) bool {
-	b, ok := v.(bool)
-	return ok && b
 }
 
 func firstNonEmpty(values ...string) string {
@@ -710,7 +977,8 @@ func (e *Engine) ThumbDataURL(ctx context.Context, link string) string {
 	if err != nil || code != 0 || len(data) < 400 || len(data) > 400000 || data[0] != 0xff || data[1] != 0xd8 {
 		return ""
 	}
-	_ = os.WriteFile(path, data, 0o600)
+	// whole or not at all: a concurrent probe of the same link reads this file
+	_ = writeAtomic(path, data)
 	return "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(data)
 }
 
@@ -725,12 +993,40 @@ type DownloadOptions struct {
 	AudioBitrate int
 	AudioCovers  bool
 	SubtitleLang string
+	// InfoJSON is a probe's raw JSON to download from instead of extracting
+	// the link again; on a failure that names no cause, the link is used
+	InfoJSON string
 }
 
 var subtitleExts = []string{".srt", ".vtt", ".ass", ".ssa", ".lrc"}
 
 // DownloadToDisk runs yt-dlp into dest and returns the produced file.
 func (e *Engine) DownloadToDisk(ctx context.Context, link, dest string, o DownloadOptions) (string, error) {
+	if o.InfoJSON != "" {
+		if st, err := os.Stat(o.InfoJSON); err == nil && time.Since(st.ModTime()) < infoJSONTTL {
+			path, err := e.download(ctx, []string{"--load-info-json", o.InfoJSON}, dest, o)
+			if err == nil || !unexplained(err) {
+				return path, err
+			}
+			// stale URLs or anything else odd: extract afresh
+			log.Printf("download: saved metadata failed, extracting again: %s", RedactLog(err.Error()))
+		}
+	}
+	return e.download(ctx, []string{link}, dest, o)
+}
+
+// unexplained is a download failure yt-dlp gave no known reason for.
+func unexplained(err error) bool {
+	var api *APIError
+	if errors.As(err, &api) {
+		return !api.Expose
+	}
+	var ee *EngineError
+	return errors.As(err, &ee) && err != errTimedOut
+}
+
+// download runs yt-dlp on target: the link, or --load-info-json and a file.
+func (e *Engine) download(ctx context.Context, target []string, dest string, o DownloadOptions) (string, error) {
 	template := filepath.Join(dest, "media.%(ext)s")
 	base := append(e.ytdlpBase(),
 		"--no-playlist", "--no-warnings", "--no-mtime",
@@ -752,7 +1048,7 @@ func (e *Engine) DownloadToDisk(ctx context.Context, link, dest string, o Downlo
 			f = "mp3"
 		}
 		if f == "best" {
-			code, stderr, err := exec(append(base, "-f", "bestaudio/best", "-o", template, link))
+			code, stderr, err := exec(append(append(base, "-f", "bestaudio/best", "-o", template), target...))
 			if err != nil {
 				return "", err
 			}
@@ -772,7 +1068,7 @@ func (e *Engine) DownloadToDisk(ctx context.Context, link, dest string, o Downlo
 		if o.AudioCovers && (f == "mp3" || f == "ogg" || f == "opus") {
 			argv = append(argv, "--embed-thumbnail", "--convert-thumbnails", "jpg")
 		}
-		code, stderr, err := exec(append(argv, link))
+		code, stderr, err := exec(append(argv, target...))
 		if err != nil {
 			return "", err
 		}
@@ -801,13 +1097,19 @@ func (e *Engine) DownloadToDisk(ctx context.Context, link, dest string, o Downlo
 		if withSubs {
 			argv = append(argv, subs...)
 		}
-		return append(argv, "-f", selector, "--merge-output-format", container, "-o", template, link)
+		argv = append(argv, "-f", selector, "--merge-output-format", container, "-o", template)
+		return append(argv, target...)
 	}
 	code, stderr, err := exec(build("mp4", len(subs) > 0))
 	if err != nil {
 		return "", err
 	}
 	if code != 0 {
+		// a stated refusal (private, removed, no such format) will not mux
+		// any better into mkv: do not run yt-dlp twice more to hear it again
+		if f := Classify(stderr); f != nil {
+			return "", f
+		}
 		code, stderr, err = exec(build("mkv", len(subs) > 0))
 		if err == nil && code != 0 && len(subs) > 0 {
 			code, stderr, err = exec(build("mkv", false))

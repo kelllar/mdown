@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -89,8 +90,15 @@ func (p *egressProxy) tunnel(w http.ResponseWriter, r *http.Request) {
 	}
 	// one idle deadline for both sides, pushed forward by traffic either way,
 	// so a long download with a silent client is not cut off
+	// moved at most once a second: two deadline resets per 32 KB read, on
+	// both copies, were timer churn on the busiest path of a disk download
+	var lastTouch atomic.Int64
 	touch := func() {
-		d := time.Now().Add(tunnelIdle)
+		now := time.Now()
+		if last := lastTouch.Load(); now.UnixNano()-last < int64(time.Second) || !lastTouch.CompareAndSwap(last, now.UnixNano()) {
+			return
+		}
+		d := now.Add(tunnelIdle)
 		_ = client.SetDeadline(d)
 		_ = up.SetDeadline(d)
 	}

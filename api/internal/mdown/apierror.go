@@ -1,6 +1,10 @@
 package mdown
 
-import "fmt"
+import (
+	"context"
+	"errors"
+	"fmt"
+)
 
 // APIError is an error the client may see. The codes are cobalt v11 codes, so
 // the page's error table already has a sentence for each.
@@ -98,6 +102,11 @@ func asAPIError(err error) *APIError {
 	}
 	if e, ok := err.(*APIError); ok {
 		return e
+	}
+	// the client hung up: nobody reads this answer, and a 500 in the log
+	// would send someone looking for a bug that is not there
+	if errors.Is(err, context.Canceled) {
+		return &APIError{Code: "api.request.cancelled", Status: 499, Detail: "client went away"}
 	}
 	return ErrInternal(fmt.Sprint(err))
 }

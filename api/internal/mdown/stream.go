@@ -243,7 +243,10 @@ func (s *source) open(ctx context.Context, start, end int64) (io.ReadCloser, err
 				pw.CloseWithError(r.err)
 				return
 			}
-			if _, err := pw.Write(r.data); err != nil {
+			_, err := pw.Write(r.data)
+			// the pipe hands back only once the reader has taken every byte
+			putChunk(r.data)
+			if err != nil {
 				return
 			}
 		}
@@ -260,6 +263,22 @@ type cancelReader struct {
 func (c *cancelReader) Close() error {
 	c.cancel()
 	return c.PipeReader.Close()
+}
+
+// chunkBufs recycles range buffers: without it every stream allocates its
+// whole length again, a few MB at a time, for the collector to chase.
+var chunkBufs sync.Pool
+
+func getChunk(n int64) []byte {
+	if bp, ok := chunkBufs.Get().(*[]byte); ok && int64(cap(*bp)) >= n {
+		return (*bp)[:n]
+	}
+	return make([]byte, n)
+}
+
+func putChunk(b []byte) {
+	b = b[:cap(b)]
+	chunkBufs.Put(&b)
 }
 
 func (s *source) fetchChunk(ctx context.Context, start, end int64) chunkResult {
@@ -289,11 +308,12 @@ func (s *source) fetchChunk(ctx context.Context, start, end int64) chunkResult {
 			}
 			continue
 		}
-		buf := make([]byte, want)
+		buf := getChunk(want)
 		n, err := io.ReadFull(res.Body, buf)
 		res.Body.Close()
 		cancel()
 		if err != nil {
+			putChunk(buf)
 			lastErr = err
 			continue
 		}
@@ -379,7 +399,7 @@ func (f *feed) serve(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusPartialContent)
 		}
 	}
-	_, _ = io.Copy(w, body)
+	_, _ = relay(w, body)
 }
 
 // parseRange reads one "bytes=a-b" range. ok false means unsatisfiable or
@@ -484,8 +504,18 @@ func (st *streamer) proxy(ctx context.Context, p *Plan, rangeHeader string, w io
 	if _, err := w.Write(first[:n]); err != nil {
 		return int64(n), err
 	}
-	copied, err := io.Copy(w, &capReader{r: body, left: st.cfg.MaxOutputBytes - int64(n)})
+	copied, err := relay(w, &capReader{r: body, left: st.cfg.MaxOutputBytes - int64(n)})
 	return int64(n) + copied, err
+}
+
+// relayBufs are the copy buffers of live streams. io.Copy's 32 KB means a
+// write, and a flush, every 32 KB; 256 KB cuts the syscalls eightfold.
+var relayBufs = sync.Pool{New: func() any { b := make([]byte, 256*1024); return &b }}
+
+func relay(w io.Writer, r io.Reader) (int64, error) {
+	bp := relayBufs.Get().(*[]byte)
+	defer relayBufs.Put(bp)
+	return io.CopyBuffer(w, r, *bp)
 }
 
 type capReader struct {
@@ -607,7 +637,7 @@ func (st *streamer) ffmpegOnce(ctx context.Context, p *Plan, args []string, inpu
 		return 0, err
 	}
 	written += int64(n)
-	copied, cerr := io.Copy(w, &capReader{r: out, left: st.cfg.MaxOutputBytes - written})
+	copied, cerr := relay(w, &capReader{r: out, left: st.cfg.MaxOutputBytes - written})
 	written += copied
 	if cerr != nil {
 		killGroup(cmd)

@@ -242,6 +242,8 @@ func (j *Jobs) Create(ctx context.Context, link string, o DownloadOptions) (*Tun
 			return t, nil
 		}
 	}
+	// the probe's JSON spares the download a second extraction
+	o.InfoJSON = info.RawPath
 	return j.toDisk(ctx, link, info.Title, o)
 }
 
@@ -385,9 +387,14 @@ func (j *Jobs) Sweep() {
 	}
 	j.mu.Unlock()
 	for _, t := range expired {
-		if _, path, _ := t.snapshot(); path != "" {
-			_ = os.RemoveAll(filepath.Dir(path))
+		// a fallback download holds the tunnel's lock for minutes; the sweep
+		// must not stall behind it, so that one is removed when it ends
+		if !t.mu.TryLock() {
+			go removeTunnelFiles(t)
+			continue
 		}
+		t.mu.Unlock()
+		removeTunnelFiles(t)
 	}
 	entries, err := os.ReadDir(j.cfg.WorkDir)
 	if err != nil {
@@ -399,6 +406,15 @@ func (j *Jobs) Sweep() {
 		}
 		if info, err := e.Info(); err == nil && now.Sub(info.ModTime()) > 2*ttl {
 			_ = os.RemoveAll(filepath.Join(j.cfg.WorkDir, e.Name()))
+		}
+	}
+	// saved probe JSON is only worth loading while it is fresh
+	infoDir := filepath.Join(j.cfg.WorkDir, ".cache", "info")
+	if list, err := os.ReadDir(infoDir); err == nil {
+		for _, e := range list {
+			if info, err := e.Info(); err == nil && now.Sub(info.ModTime()) > infoJSONTTL {
+				_ = os.Remove(filepath.Join(infoDir, e.Name()))
+			}
 		}
 	}
 	// thumbnails: seven days, four hundred files
@@ -429,6 +445,13 @@ func (j *Jobs) Sweep() {
 		for _, k := range keep[:len(keep)-400] {
 			_ = os.Remove(k.path)
 		}
+	}
+}
+
+// removeTunnelFiles deletes a tunnel's directory, once no fallback runs.
+func removeTunnelFiles(t *Tunnel) {
+	if _, path, _ := t.snapshot(); path != "" {
+		_ = os.RemoveAll(filepath.Dir(path))
 	}
 }
 
