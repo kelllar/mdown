@@ -437,8 +437,10 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
   .sources-panel .source-chip { gap: 5px; padding: 0 5px; font-size: var(--fs-1); }
   .sources-panel .source-mark { width: 17px; height: 17px; }
 }
-/* a phone on its side: wider and shorter, so more columns */
+/* a phone on its side: wider and shorter, so more columns, and a short screen
+   may still need to scroll the list */
 @media (hover: none) and (max-height: 520px) and (min-width: 560px) {
+  .sources-panel { max-height: calc(100dvh - 58px - env(safe-area-inset-top, 0px) - 12px); overflow-y: auto; overscroll-behavior: contain; }
   .sources-panel { left: max(8px, calc(50% - 290px)); right: max(8px, calc(50% - 290px)); }
   .sources-panel .source-chips { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .sources-panel .source-chip { min-height: 30px; }

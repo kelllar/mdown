@@ -290,6 +290,9 @@ type flightCall struct {
 // Probe extracts metadata once. Concurrent calls for one link share a single
 // yt-dlp process, and a result is reused for two minutes, so the probe the
 // page runs while a link is typed makes the later download instant to start.
+// probeSlots caps concurrent probe processes across all callers.
+var probeSlots = make(chan struct{}, 4)
+
 func (e *Engine) Probe(ctx context.Context, link string) (*Info, error) {
 	if v := InfoCache.get(link); v != nil {
 		return v, nil
@@ -308,7 +311,18 @@ func (e *Engine) Probe(ctx context.Context, link string) (*Info, error) {
 		e.flight.Delete(link)
 		close(call.done)
 	}()
-	call.info, call.err = e.probe(ctx, link)
+	// a probe is shared, so it must not die with the first caller's connection,
+	// and only a few run at once (each can hold tens of MB of yt-dlp output)
+	select {
+	case probeSlots <- struct{}{}:
+		defer func() { <-probeSlots }()
+	case <-ctx.Done():
+		call.err = ctx.Err()
+		return nil, call.err
+	}
+	pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Duration(e.cfg.ProbeTimeout*2+5)*time.Second)
+	defer cancel()
+	call.info, call.err = e.probe(pctx, link)
 	if call.err == nil {
 		InfoCache.put(link, call.info)
 	}
@@ -322,7 +336,7 @@ func (e *Engine) probe(ctx context.Context, link string) (*Info, error) {
 		"--no-warnings", "--socket-timeout", "20", "--retries", "2", link)
 	timeout := time.Duration(e.cfg.ProbeTimeout) * time.Second
 	env := []string{"XDG_CACHE_HOME=" + e.cacheDir()}
-	code, out, stderr, err := run(ctx, argv, timeout, env, 64*MB)
+	code, out, stderr, err := run(ctx, argv, timeout, env, 16*MB)
 	if err != nil {
 		return nil, err
 	}

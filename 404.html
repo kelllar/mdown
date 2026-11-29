@@ -10,7 +10,7 @@
 <style>
   html, body { height: 100%; margin: 0; }
   body {
-    display: grid; place-items: center; background: #0a0a0b; color: #707076;
+    display: grid; place-items: center; background: #0a0a0b; color: #9c9ca5;
     font: 13px ui-monospace, "SF Mono", Menlo, monospace;
   }
 </style>
@@ -75,6 +75,11 @@
     }
     rest += query;
 
+    /* a mistyped page of this site (term.html, logo.png) is not a link */
+    if (/\.(html?|css|js|png|svg|ico|txt|xml|json|webmanifest|woff2?|pdf)$/i.test(stripped)) {
+      location.replace(base);
+      return;
+    }
     /* not a link: just open the app (and never loop on our own path) */
     if (!rest || (rest.indexOf(".") === -1 && rest.indexOf("://") === -1)) {
       var here = path.replace(/\/+$/, "");

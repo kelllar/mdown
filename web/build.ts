@@ -28,8 +28,13 @@ async function build(): Promise<void> {
   const preactPlugin: import("bun").BunPlugin = {
     name: "react-to-preact",
     setup(b) {
+      // every compat import (ours and preact's own) lands on one file, so
+      // compat is bundled once, not twice
+      const compat = join(WEB, "node_modules/preact/compat/dist/compat.module.js");
+      b.onResolve({ filter: /^preact\/compat$/ }, () => ({ path: compat }));
       b.onResolve({ filter: /^react(-dom)?(\/.*)?$/ }, (args) => {
         const to = alias[args.path];
+        if (to === "preact/compat") return { path: compat };
         return to ? { path: Bun.resolveSync(to, WEB) } : undefined;
       });
     },

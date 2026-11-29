@@ -117,7 +117,7 @@ export function DonateView({ hidden }: { hidden: boolean }) {
         ) : (
           <section className="tj-block">
             <p className="tj-lede"><b>the jar is closed for now.</b> when there is somewhere to send a tip, it appears here.</p>
-            <a className="tj-secondary" href="./" onClick={onNav("download")}><span>go download something</span><IconArrow className="tj-go" /></a>
+            <a className="tj-secondary" href="./" onClick={onNav("download")}><span>back to the downloader</span></a>
           </section>
         )}
 

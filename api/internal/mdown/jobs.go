@@ -42,7 +42,15 @@ type Tunnel struct {
 	Plan  *Plan
 	Title string
 
-	mu sync.Mutex // serialises the one-time disk fallback
+	mu      sync.Mutex // serialises the one-time disk fallback
+	failErr error      // a fallback that failed once is not run again
+}
+
+// snapshot reads the fields the fallback may rewrite, under its lock.
+func (t *Tunnel) snapshot() (p *Plan, path, name string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.Plan, t.Path, t.Filename
 }
 
 // Jobs owns capacity, the tunnel table and cleanup.
@@ -290,6 +298,13 @@ func (j *Jobs) Fallback(ctx context.Context, t *Tunnel) error {
 	if t.Path != "" {
 		return nil
 	}
+	if t.failErr != nil {
+		return t.failErr
+	}
+	// a fallback is a whole new download: it counts against the daily cap
+	if err := j.claimDaily(); err != nil {
+		return err
+	}
 	release, err := j.acquire(ctx)
 	if err != nil {
 		return err
@@ -297,6 +312,7 @@ func (j *Jobs) Fallback(ctx context.Context, t *Tunnel) error {
 	defer release()
 	disk, err := j.toDisk(ctx, t.Link, t.Title, t.Opts)
 	if err != nil {
+		t.failErr = err
 		return err
 	}
 	j.mu.Lock()
@@ -345,8 +361,8 @@ func (j *Jobs) Sweep() {
 	}
 	j.mu.Unlock()
 	for _, t := range expired {
-		if t.Path != "" {
-			_ = os.RemoveAll(filepath.Dir(t.Path))
+		if _, path, _ := t.snapshot(); path != "" {
+			_ = os.RemoveAll(filepath.Dir(path))
 		}
 	}
 	entries, err := os.ReadDir(j.cfg.WorkDir)

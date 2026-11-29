@@ -184,7 +184,16 @@ function loadTurnstile(): Promise<boolean> {
   });
 }
 
-export async function getTurnstileToken(): Promise<string> {
+/** one token per request: parallel downloads queue here instead of racing for
+ *  the single widget (the first one used to take the token and the rest sent none) */
+let tokenChain: Promise<unknown> = Promise.resolve();
+export function getTurnstileToken(): Promise<string> {
+  const next = tokenChain.then(tokenOnce);
+  tokenChain = next.catch(() => {});
+  return next;
+}
+
+async function tokenOnce(): Promise<string> {
   const key = instanceStore.get().info?.turnstileSitekey;
   if (!key) return "";
   try {
@@ -212,6 +221,15 @@ export async function getTurnstileToken(): Promise<string> {
         appearance: "interaction-only",
         execution: "execute",
         callback: (t: string) => (token = t),
+        // when Cloudflare needs a click, the box has to be seen and pressable
+        "before-interactive-callback": () => {
+          holder.style.opacity = "1";
+          holder.style.pointerEvents = "auto";
+        },
+        "after-interactive-callback": () => {
+          holder.style.opacity = "0";
+          holder.style.pointerEvents = "none";
+        },
         "error-callback": () => (token = ""),
         "expired-callback": () => (token = ""),
       });

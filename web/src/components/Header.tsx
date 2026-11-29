@@ -265,7 +265,7 @@ function Health() {
   return (
     <div className="health" id="health" ref={box}>
       <button ref={pill} className="instance-pill" id="instance-pill" type="button" data-state={pillState}
-        title={inst.error || "connection: click for health"} aria-label={"server: " + label}
+        title={inst.error || "server status"} aria-label={"server: " + label}
         aria-expanded={open} aria-controls="health-pop" onClick={() => togglePanel("health")}>
         <span className="dot" aria-hidden="true" />
         <span className="instance-pill-label sr-only">{label}</span>

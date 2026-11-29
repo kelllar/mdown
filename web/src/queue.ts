@@ -81,6 +81,11 @@ export type ModalSpec =
   | { kind: "report"; service: string };
 
 export const modalStore = createStore<ModalSpec | null>(null);
+/** open a notice unless a confirm is waiting for an answer: replacing it would
+ *  leave that submit pending forever (the row's details button reopens it) */
+function openModal(spec: ModalSpec): void {
+  if (modalStore.get()?.kind !== "confirm") modalStore.set(spec);
+}
 
 let idCounter = 0;
 let active = 0;
@@ -351,7 +356,10 @@ export async function submitUrls(text: string, mode?: string): Promise<void> {
       if (known?.estimate && known.estimate.bytes >= XL_BYTES) big.push({ title: known.title || "", bytes: known.estimate.bytes });
     }
     if (!big.length && batch.length === 1 && probeSupported()) {
-      const data = await fetchProbe(batch[0]!, effectiveMode(batch[0]!, mode)).catch(() => null);
+      const data = await Promise.race([
+        fetchProbe(batch[0]!, effectiveMode(batch[0]!, mode)).catch(() => null),
+        new Promise<null>((r) => setTimeout(() => r(null), 4000)),
+      ]);
       if (data?.estimate && data.estimate.bytes >= XL_BYTES) big.push({ title: data.title || "", bytes: data.estimate.bytes });
     }
     if (big.length && !(await confirmLarge(big))) return;
@@ -361,8 +369,8 @@ export async function submitUrls(text: string, mode?: string): Promise<void> {
       enqueue(url, mode, { probe: i < PROBE_AHEAD });
       addHistory(url);
     });
-    if (fresh.length > batch.length) toast("Only the first " + batch.length + " links were queued.", "warn");
-    composerStore.set((s) => ({ ...s, text: "" }));
+    if (fresh.length > batch.length) toast("Queued the first " + batch.length + ". The other " + (fresh.length - batch.length) + " are still in the box.", "warn");
+    composerStore.set((s) => ({ ...s, text: fresh.slice(batch.length).join("\n") }));
     if (IS_TOUCH && document.activeElement instanceof HTMLElement) document.activeElement.blur();
     pump();
   } finally {
@@ -465,7 +473,7 @@ async function runItem(item: QueueItem): Promise<void> {
       data = null;
     }
     if (!res.ok && !data) throw new Error(`The API answered HTTP ${res.status} without a body.`);
-    if (!data || typeof data !== "object") throw new Error("Unexpected response from the API.");
+    if (!data || typeof data !== "object") throw new Error("The server sent a reply this page can't read. Retry in a minute.");
     if (data.status === "error") {
       const code = data.error?.code || "";
       const context = data.error?.context;
@@ -738,20 +746,21 @@ export function saveBlob(item: QueueItem): void {
   setStatus(item, "done", "saved");
   tellWhereItWent();
   noteSaved();
-  trimSavedBlobs();
+  trimSavedBlobs(item);
 }
 
 /* a long list would otherwise keep every saved file in the tab's memory until
    it crashes: past this much, the oldest saved files let go of their copy
    (they are on disk already; "save" then fetches the link again) */
 const KEEP_SAVED_BYTES = 768 * 1024 * 1024;
-function trimSavedBlobs(): void {
-  const saved = queueStore.get().items.filter((i) => i.status === "done" && i.blob);
+function trimSavedBlobs(keep?: QueueItem): void {
+  const saved = queueStore.get().items.filter((i) => i.status === "done" && i.blob && i !== keep);
   let kept = saved.reduce((t, i) => t + (i.blob?.size || 0), 0);
   for (const item of saved) {
     if (kept <= KEEP_SAVED_BYTES) break;
     kept -= item.blob?.size || 0;
-    if (item.blobUrl) URL.revokeObjectURL(item.blobUrl);
+    const url = item.blobUrl;
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 2000);
     item.blob = null;
     item.blobUrl = "";
   }
@@ -779,10 +788,11 @@ export function retryFailed(): void {
   const failed = queueStore.get().items.filter((i) => i.status === "error" || i.status === "cancelled");
   if (!failed.length) return;
   failed.forEach((item) => {
-    Object.assign(item, { error: "", ref: "", received: 0, speed: 0, indeterminate: true, filename: "", started: 0, waits: 0 });
+    Object.assign(item, { error: "", ref: "", received: 0, speed: 0, indeterminate: true, filename: "", started: 0, waits: 0, peak: 0, size: 0, waitUntil: 0 });
     item.status = "queued";
     item.detail = "queued";
   });
+  bumpNow();
   pump();
 }
 
@@ -805,6 +815,7 @@ export async function shareItem(item: QueueItem, silentFallback = false): Promis
         await navigator.share({ files: [file], title: item.filename });
         setStatus(item, "done", "shared");
         noteSaved();
+        trimSavedBlobs(item);
         return true;
       } catch (err) {
         if (isAbort(err)) return true;
@@ -859,6 +870,8 @@ export function retryItem(item: QueueItem): void {
 export function removeItem(item: QueueItem): void {
   cancelItem(item, true);
   if (item.blobUrl) URL.revokeObjectURL(item.blobUrl);
+  item.blob = null;
+  item.blobUrl = "";
   queueStore.set((s) => ({ items: s.items.filter((q) => q !== item), v: s.v + 1 }));
 }
 
@@ -866,7 +879,11 @@ export const FINISHED: ItemStatus[] = ["done", "error", "cancelled", "ready"];
 
 export function clearFinished(): void {
   queueStore.set((s) => {
-    s.items.filter((q) => FINISHED.includes(q.status)).forEach((q) => q.blobUrl && URL.revokeObjectURL(q.blobUrl));
+    s.items.filter((q) => FINISHED.includes(q.status)).forEach((q) => {
+      if (q.blobUrl) URL.revokeObjectURL(q.blobUrl);
+      q.blob = null;
+      q.blobUrl = "";
+    });
     return { items: s.items.filter((q) => !FINISHED.includes(q.status)), v: s.v + 1 };
   });
 }
@@ -890,7 +907,7 @@ function handlePicker(item: QueueItem, data: Record<string, any>): void {
   item.filename = "";
   item.picker = { entries, audio: typeof data.audio === "string" ? data.audio : "", audioFilename: data.audioFilename };
   setStatus(item, "picker", entries.length + " items available");
-  modalStore.set({ kind: "picker", itemId: item.id });
+  openModal({ kind: "picker", itemId: item.id });
 }
 
 export function confirmPicker(item: QueueItem, picked: number[], withAudio: boolean): void {
@@ -933,7 +950,7 @@ function handleLocalProcessing(item: QueueItem, data: Record<string, any>): void
   }
   item.local = { tunnels, type: String(data.type || "unknown"), command };
   setStatus(item, "local", "needs merging locally");
-  modalStore.set({ kind: "local", itemId: item.id });
+  openModal({ kind: "local", itemId: item.id });
   toast("This media needs local merging. The streams and a ready ffmpeg command are in this dialog.", "warn");
 }
 

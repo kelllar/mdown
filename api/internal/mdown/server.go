@@ -12,6 +12,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -47,8 +48,8 @@ type Server struct {
 	uptime  *Uptime
 	started time.Time
 
-	limiter, jobLimiter, probeLimiter, readLimiter *RateLimiter
-	reportLimiter, boardLimiter, inboxLimiter      *RateLimiter
+	limiter, jobLimiter, probeLimiter, readLimiter, tunnelLimiter *RateLimiter
+	reportLimiter, boardLimiter, inboxLimiter                     *RateLimiter
 
 	toolsMu   sync.Mutex
 	toolsAt   time.Time
@@ -76,6 +77,7 @@ func NewServer(cfg *Config) (*Server, error) {
 		limiter:       NewRateLimiter(cfg.RateLimitMax, cfg.RateLimitWindow),
 		jobLimiter:    NewRateLimiter(cfg.JobRateMax, cfg.JobRateWindow),
 		probeLimiter:  NewRateLimiter(cfg.ProbeRateMax, cfg.ProbeRateWindow),
+		tunnelLimiter: NewRateLimiter(cfg.TunnelRateMax, cfg.RateLimitWindow),
 		readLimiter:   NewRateLimiter(cfg.ReadRateMax, cfg.ReadRateWindow),
 		reportLimiter: NewRateLimiter(cfg.ReportRateMax, cfg.ReportRateWin),
 		boardLimiter:  NewRateLimiter(cfg.BoardRateMax, cfg.BoardRateWindow),
@@ -95,7 +97,7 @@ func (s *Server) Background(ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				for _, l := range []*RateLimiter{s.limiter, s.jobLimiter, s.probeLimiter, s.readLimiter, s.reportLimiter, s.boardLimiter, s.inboxLimiter} {
+				for _, l := range []*RateLimiter{s.limiter, s.jobLimiter, s.probeLimiter, s.tunnelLimiter, s.readLimiter, s.reportLimiter, s.boardLimiter, s.inboxLimiter} {
 					l.Prune()
 				}
 			}
@@ -221,21 +223,34 @@ func (s *Server) Handler() http.Handler {
 }
 
 func (s *Server) clientIP(r *http.Request) string {
-	if s.cfg.TrustProxy {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	// X-Forwarded-For is only believed from a proxy on this machine or network;
+	// from anyone else it is the client naming its own rate-limit bucket
+	if peer := net.ParseIP(host); s.cfg.TrustProxy && peer != nil && (peer.IsLoopback() || peer.IsPrivate()) {
 		if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
 			parts := strings.Split(fwd, ",")
 			// the proxy appends what it saw; the first entry is the client's word
 			candidate := strings.TrimSpace(parts[len(parts)-1])
 			if net.ParseIP(candidate) != nil {
-				return candidate
+				return bucketIP(candidate)
 			}
 		}
 	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
+	return bucketIP(host)
+}
+
+// bucketIP groups an IPv6 address by its /64: one home or phone gets a whole
+// /64, so per-address limits would otherwise be a fresh bucket per request.
+func bucketIP(ip string) string {
+	if a, err := netip.ParseAddr(ip); err == nil && a.Is6() && !a.Is4In6() {
+		if p, err := a.Prefix(64); err == nil {
+			return p.String()
+		}
 	}
-	return host
+	return ip
 }
 
 func (s *Server) cors(w http.ResponseWriter, r *http.Request) {
@@ -246,7 +261,7 @@ func (s *Server) cors(w http.ResponseWriter, r *http.Request) {
 		h.Set("Access-Control-Allow-Origin", strings.TrimRight(origin, "/"))
 		h.Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 		h.Set("Access-Control-Allow-Headers", "Content-Type, Accept, Authorization, Range")
-		h.Set("Access-Control-Expose-Headers", "RateLimit-Remaining, RateLimit-Reset, Content-Length, Content-Range, Content-Disposition, Estimated-Content-Length")
+		h.Set("Access-Control-Expose-Headers", "RateLimit-Remaining, RateLimit-Reset, Retry-After, Content-Length, Content-Range, Content-Disposition, Estimated-Content-Length")
 		h.Set("Access-Control-Max-Age", "600")
 	}
 }
@@ -964,7 +979,11 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request, token strin
 	if t == nil {
 		return ErrNotFound()
 	}
-	if t.Plan != nil && t.Path == "" {
+	// a token is not a free pass: tunnels have their own per-address budget
+	if _, ok := s.limit(w, r, s.tunnelLimiter, "too_many_downloads"); !ok {
+		return nil
+	}
+	if plan, path, _ := t.snapshot(); plan != nil && path == "" {
 		done, err := s.serveStream(w, r, t)
 		if done || err != nil {
 			return err
@@ -974,7 +993,8 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request, token strin
 			return s.engineFailure(err)
 		}
 	}
-	f, err := os.Open(t.Path)
+	_, path, _ := t.snapshot()
+	f, err := os.Open(path)
 	if err != nil {
 		return ErrNotFound()
 	}
@@ -983,7 +1003,7 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request, token strin
 	if err != nil {
 		return ErrNotFound()
 	}
-	s.fileHeaders(w, r, t, mimeFor(strings.TrimPrefix(filepath.Ext(t.Path), ".")))
+	s.fileHeaders(w, r, t, mimeFor(strings.TrimPrefix(filepath.Ext(path), ".")))
 	// ServeContent answers Range (resume after a dropped connection) and uses
 	// sendfile under the hood
 	http.ServeContent(w, r, "", time.Time{}, f)

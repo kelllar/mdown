@@ -130,7 +130,7 @@ const Row = memo(function Row({ item }: { item: QueueItem; v: number }) {
           item.alt ? (
             <button type="button" className="q-save q-alt" onClick={() => switchToAlternative(item)}
               title={"Download from YouTube: " + item.alt.title + (item.alt.channel ? " · " + item.alt.channel : "")}>
-              <IconRetry /><span>get from YouTube</span>
+              <IconRetry /><span>download from YouTube</span>
             </button>
           ) : item.altSearch ? (
             <a className="q-save q-alt" href={item.altSearch} target="_blank" rel="noopener noreferrer" title="search YouTube for this song">
@@ -145,7 +145,7 @@ const Row = memo(function Row({ item }: { item: QueueItem; v: number }) {
           <Btn label="Share" onClick={() => void shareItem(item)}><IconShare /></Btn>
         )}
         {finished && !item.blob && item.sourceUrl && (
-          <Btn label="Save from the link" onClick={() => openSource(item)}><IconOpen /></Btn>
+          <Btn label="Open file link" onClick={() => openSource(item)}><IconOpen /></Btn>
         )}
         {(item.status === "local" || item.status === "picker") && (
           <Btn label="Details" onClick={() => modalStore.set({ kind: item.status === "local" ? "local" : "picker", itemId: item.id })}><IconDots /></Btn>

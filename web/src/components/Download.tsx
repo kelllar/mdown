@@ -156,7 +156,7 @@ function Composer() {
     if (!urls.length) [hint, tone] = ["not a link", "err"];
     else if (urls.length > 1) hint = urls.length + " links";
     else if (service && HIDDEN_SERVICES.has(service)) [hint, tone] = [service + " isn't supported", "warn"];
-    else if (service && DRM_SERVICES.has(service)) [hint, tone] = ["encrypted · can't download", "warn"];
+    else if (service && DRM_SERVICES.has(service)) [hint, tone] = ["encrypted, can't be downloaded", "warn"];
     else if (service) {
       const known = inst.info?.services;
       if (known?.length && !known.includes(service)) [hint, tone] = ["not on this API", "warn"];
@@ -169,7 +169,7 @@ function Composer() {
     422: "this link does not work. check the link, or try audio only.",
     429: "too many requests. wait a minute and try again.",
   };
-  if (probeError && !hint) [hint, tone] = [probeText[probeError] || "the server did not respond.", "warn"];
+  if (probeError && !hint) [hint, tone] = [probeText[probeError] || "the server did not respond. try again in a minute.", "warn"];
 
   const armed = urls.length >= 1;
   // the spinner only for a wait you would notice: a quick answer must not flash it
@@ -370,7 +370,7 @@ function ProbePreview({ data }: { data: ProbeData | null }) {
   const est = data?.estimate;
   const bits: string[] = [];
   if (data?.tooLong) bits.push("too long for this server");
-  if (est?.bytes) bits.push((est.exact ? "~" : "≈") + " " + formatBytes(est.bytes));
+  if (est?.bytes) bits.push((est.exact ? "" : "≈ ") + formatBytes(est.bytes));
   if (data?.duration) bits.push(clockTime(data.duration));
   if (est?.height) bits.push(est.height + "p");
   const thumb = data?.thumbnail && /^data:image\//.test(data.thumbnail) ? data.thumbnail : "";

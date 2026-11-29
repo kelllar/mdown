@@ -91,7 +91,7 @@ export function TipPop({ anchor }: { anchor: React.RefObject<HTMLElement | null>
       {DONATE.stripe && (
         <a className="tp-card" href={DONATE.stripe} target="_blank" rel="noopener noreferrer" onClick={() => setPanel("none")}>
           <span className="tp-card-icon" aria-hidden="true"><IconCard /></span>
-          <span className="tp-card-text"><b>card, apple pay, google pay</b><span>any amount · stripe</span></span>
+          <span className="tp-card-text"><b>card, apple pay, google pay</b><span>any amount, via stripe</span></span>
           <IconArrow className="tp-go" />
         </a>
       )}
@@ -102,7 +102,7 @@ export function TipPop({ anchor }: { anchor: React.RefObject<HTMLElement | null>
         setPanel("none");
         navigate("donate");
       }}>
-        <span>see all the ways to give</span><IconArrow className="tp-go" />
+        <span>more ways to tip</span><IconArrow className="tp-go" />
       </a>
     </div>
   );

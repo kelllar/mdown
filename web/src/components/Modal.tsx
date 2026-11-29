@@ -25,7 +25,7 @@ export function useFocusTrap(open: boolean, root: RefObject<HTMLElement | null>,
         return;
       }
       if (event.key !== "Tab" || !root.current) return;
-      const focusable = Array.from(root.current.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+      const focusable = Array.from(root.current.querySelectorAll<HTMLElement>('button, summary, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
         .filter((n) => !(n as HTMLButtonElement).disabled && n.offsetParent !== null);
       if (!focusable.length) return;
       const first = focusable[0]!;
@@ -104,14 +104,14 @@ function Picker({ itemId }: { itemId: string }) {
   });
   return (
     <Dialog title="Choose items" onClose={close} foot={<>
-      <button type="button" className="ghost-btn" onClick={close}>Cancel</button>
+      <button type="button" className="ghost-btn" onClick={close}>cancel</button>
       <button type="button" className="primary-btn" data-autofocus onClick={() => {
         close();
         confirmPicker(item, [...selected], audio);
-      }}><span>Download selected</span></button>
+      }}><span>download selected</span></button>
     </>}>
       <div>
-        {!entries.length ? <p className="picker-empty">The API returned an empty picker.</p> : (
+        {!entries.length ? <p className="picker-empty">This link has nothing to pick from. Retry, or open it on the source site.</p> : (
           <div className="picker-bulk">
             <button type="button" className="ghost-btn small" onClick={() => setSelected(new Set([0]))}>just the first</button>
             <button type="button" className="ghost-btn small" onClick={() => setSelected(new Set(entries.map((_, i) => i)))}>all {entries.length}</button>
@@ -123,9 +123,9 @@ function Picker({ itemId }: { itemId: string }) {
             const label = (entry.name || "").trim() || entry.type || "item";
             const thumb = entry.thumb ? resolveUrl(entry.thumb, apiEndpoint()) : "";
             return (
-              <button key={i} type="button" className="picker-cell" data-selected={selected.has(i) ? "true" : "false"} onClick={() => toggle(i)}>
+              <button key={i} type="button" className="picker-cell" data-selected={selected.has(i) ? "true" : "false"} aria-pressed={selected.has(i)} onClick={() => toggle(i)}>
                 <img alt="" loading="lazy" src={thumb || undefined} referrerPolicy="no-referrer"
-                  style={thumb ? undefined : { background: "linear-gradient(135deg, rgba(47,129,247,.22), rgba(63,185,80,.18))" }}
+                  style={thumb ? undefined : { background: "var(--surface-2)" }}
                   onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")} />
                 <span className="picker-type">{label.length > 42 ? label.slice(0, 40) + "…" : label}</span>
               </button>
@@ -150,14 +150,14 @@ function Local({ itemId }: { itemId: string }) {
   const { tunnels, type, command } = item.local;
   return (
     <Dialog title="Merge locally" onClose={close} foot={<>
-      <button type="button" className="ghost-btn" onClick={() => void copyText(tunnels.join("\n")).then((ok) => ok && toast("Links copied", "info"))}>Copy all links</button>
-      <button type="button" className="primary-btn" data-autofocus onClick={close}>Got it</button>
+      <button type="button" className="ghost-btn" onClick={() => void copyText(tunnels.join("\n")).then((ok) => ok && toast("Links copied", "info"))}>copy all links</button>
+      <button type="button" className="primary-btn" data-autofocus onClick={close}>got it</button>
     </>}>
       <div>
         <p className="field-help" style={{ marginBottom: 14 }}>The API served this media as separate streams ({type}). Merge them on your machine. The streams are temporary and expire.</p>
         <ul className="step-list">
           {tunnels.map((_, i) => (
-            <li key={i}><code>stream {i + 1}</code><button type="button" className="ghost-btn" onClick={() => saveLocalPart(item, i)}>Save</button></li>
+            <li key={i}><code>stream {i + 1}</code><button type="button" className="ghost-btn" onClick={() => saveLocalPart(item, i)}>save</button></li>
           ))}
         </ul>
         {command && <pre className="code-block" style={{ marginTop: 16 }}>{command}</pre>}
@@ -195,7 +195,7 @@ function Report({ service }: { service: string }) {
         <div className="field-row wrap-row">
           {reasons.map((r) => <button key={r} type="button" className="ghost-btn small" disabled={sending} onClick={() => void send(r)}>{r}</button>)}
         </div>
-        <textarea className="board-text" rows={2} maxLength={300} placeholder="anything else? (optional)" value={note} onChange={(e) => setNote(e.target.value)} style={{ marginTop: 12 }} />
+        <textarea className="board-text" rows={2} maxLength={300} aria-label="anything else (optional)" placeholder="anything else? (optional)" value={note} onChange={(e) => setNote(e.target.value)} style={{ marginTop: 12 }} />
       </div>
     </Dialog>
   );

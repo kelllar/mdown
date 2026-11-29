@@ -75,7 +75,7 @@ export function Board() {
       if (!res.ok) throw new Error();
       after();
     } catch {
-      setSay("that did not go through.");
+      setSay("that didn't send. try again in a minute.");
     }
   };
 
@@ -86,14 +86,14 @@ export function Board() {
     setSending(true);
     try {
       const res = await post("requests", { text: line });
-      if (res.status === 429) setSay("that is a lot of asks. try again in an hour.");
-      else if (!res.ok) setSay("that did not go through.");
+      if (res.status === 429) setSay("too many requests. try again later. try again in an hour.");
+      else if (!res.ok) setSay("that didn't send. try again in a minute.");
       else {
         setText("");
         setSay("thanks. it shows up once it has been read.");
       }
     } catch {
-      setSay("that did not go through.");
+      setSay("that didn't send. try again in a minute.");
     } finally {
       setSending(false);
     }

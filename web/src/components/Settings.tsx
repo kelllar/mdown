@@ -119,7 +119,7 @@ function InstancePane() {
                 commit();
               }
             }} />
-          <button type="button" className="ghost-btn" onClick={commit}>Check</button>
+          <button type="button" className="ghost-btn" onClick={commit}>check</button>
         </div>
         <p className="field-help">The default one comes with the site. Change it only if you run your own.</p>
       </div>
@@ -216,7 +216,7 @@ function AdvancedPane() {
         <a className="ghost-btn" id="bookmarklet" href={bookmarklet} draggable onClick={(e) => {
           e.preventDefault();
           toast("Drag it to the bookmarks bar.", "info");
-        }}>drag me to the bookmarks bar</a>
+        }}>send to mdown</a>
         <p className="field-help">Click it on any media page and the link lands here, already fetching.</p>
       </div>
       <div className="field">
@@ -235,7 +235,7 @@ function AdvancedPane() {
             settingsStore.set({ ...DEFAULT_SETTINGS, instance: DEFAULT_SETTINGS.instance || "https://api.mdown.cc", theme: settingsStore.get().theme, schema: 6 });
             void checkInstance();
             toast("Settings reset", "ok");
-          }}>{armed ? "sure?" : "reset all"}</button>
+          }}>{armed ? "press again to reset" : "reset all"}</button>
           <input type="file" ref={fileInput} accept="application/json,.json" hidden onChange={(e) => {
             const file = e.target.files?.[0];
             if (file) void importSettings(file);
