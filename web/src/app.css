@@ -347,9 +347,7 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.9em; }
 /* the count never gets cut with an ellipsis: it keeps its words, and if a card
    is ever too narrow for them the links drop to a second line instead */
 .hp-checks { font-family: var(--mono); font-size: var(--fs-1); color: var(--text-3); white-space: nowrap; }
-/* before the first answer there is no count, so there is no dot for one either */
 .hp-checks:empty { display: none; }
-.hp-checks::before { content: "·"; margin-right: 6px; color: var(--text-3); opacity: 0.6; }
 
 /* the signal is the wifi mark: three arcs that rise once when the card opens,
    green while the server answers, amber while it is checking, red when it is
@@ -377,7 +375,7 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.9em; }
 .hp-link {
   padding: 0; border: 0; background: none;
   color: var(--text-3); font: inherit; text-decoration: none; cursor: pointer;
-  transition: color 120ms;
+  transition: color var(--speed);
 }
 .hp-link:hover { color: var(--text); }
 
@@ -653,7 +651,7 @@ a.ghost-btn { text-decoration: none; }
 .composer-note {
   font-family: var(--mono); font-size: var(--fs-3); font-weight: 400;
   cursor: pointer;
-  transition: color 120ms, border-color 120ms, background 120ms;
+  transition: color var(--speed), border-color var(--speed), background var(--speed);
 }
 .composer-note:hover { color: var(--text-2); border-color: var(--stroke-2); }
 .composer-note:active { background: var(--surface-2); transition: none; }
@@ -795,7 +793,7 @@ a.ghost-btn { text-decoration: none; }
   height: 26px; padding: 0 9px 0 8px;
   border-radius: 7px; border: 1px solid var(--stroke-2);
   background: var(--surface-2); color: var(--text);
-  font-family: var(--mono); font-size: var(--fs-1); letter-spacing: 0.02em;
+  font-family: var(--mono); font-size: var(--fs-1); letter-spacing: var(--label-track);
   cursor: pointer; flex: none;
   transition: background var(--speed), border-color var(--speed), translate var(--speed);
 }
@@ -1121,7 +1119,7 @@ a.ghost-btn { text-decoration: none; }
   display: inline-block; padding: 7px 9px;
   color: var(--text-2); font: inherit;
   cursor: pointer; text-decoration: none;
-  transition: color 140ms ease-out;
+  transition: color var(--speed);
 }
 .footer-meta a::after, .footer-meta .footer-link::after {
   content: ""; position: absolute; left: 9px; right: 9px; bottom: 3px; height: 1px;
@@ -1247,7 +1245,7 @@ a.ghost-btn { text-decoration: none; }
   padding: 16px 18px 11px;
   border-bottom: 1px solid var(--stroke);
 }
-.sheet-head h2 { font-size: 1rem; font-weight: 500; }
+.sheet-head h2 { font-size: var(--fs-6); font-weight: 500; }
 .sheet-sub { color: var(--text-3); font-family: var(--mono); font-size: var(--fs-1); margin-top: 3px; }
 /* the small build line above the title, the way a tool should say what it is */
 .sheet-tag {
@@ -1467,7 +1465,7 @@ a.ghost-btn { text-decoration: none; }
 .instance-meta dd { margin: 0; color: var(--text-2); text-align: right; word-break: break-all; }
 .instance-error { margin-top: 8px; color: var(--err); font-size: var(--fs-2); }
 .instance-links {
-  display: flex; align-items: center; gap: 7px;
+  display: flex; align-items: center; gap: 12px;
   margin: 10px 0 0; padding-top: 9px;
   border-top: 1px solid var(--stroke);
   font-family: var(--mono); font-size: var(--fs-1); color: var(--text-3);
@@ -1711,7 +1709,7 @@ a.ghost-btn { text-decoration: none; }
      taken downloads away with it */
   .instance-pill { width: 40px; height: 40px; padding: 0; }
   .dock-btn { width: 40px; height: 40px; }
-  .dock-badge { min-width: 13px; height: 13px; font-size: 8px; animation: none !important; }
+  .dock-badge { min-width: 13px; height: 13px; font-size: var(--fs-1); animation: none !important; }
   .lede { font-size: var(--fs-3); }
   .composer-main { flex-wrap: wrap; }
   /* iOS zooms any field under 16px, which left the page scrolled sideways
@@ -1852,7 +1850,7 @@ body[data-view="clean"] .nav-download,
 
 /* ---------- remux ---------- */
 .page-h1 {
-  font-size: var(--fs-6); font-weight: 500;
+  font-family: var(--mono); font-size: var(--fs-6); font-weight: 500;
   text-align: center;
 }
 .page-lede { margin-left: auto; margin-right: auto; text-align: center; }
@@ -2110,7 +2108,7 @@ body[data-view="clean"] .nav-download,
     box-shadow: 0 24px 50px -28px rgba(0, 0, 0, 0.9);
     animation: sources-drop 190ms var(--ease-out) both;
   }
-  .sources-panel.is-closing { animation: sources-lift 140ms cubic-bezier(0.4, 0, 0.7, 0.2) both; }
+  .sources-panel.is-closing { animation: sources-lift 140ms var(--ease-in) both; }
   @keyframes sources-drop {
     from { opacity: 0; transform: translateY(-10px) scale(0.975); }
     to   { opacity: 1; transform: none; }
@@ -2176,8 +2174,7 @@ body[data-view="clean"] .nav-download,
 .sources-note b { color: var(--text-2); font-weight: 500; }
 
 /* ---------- updates / changelog ---------- */
-.updates-head { text-align: left; max-width: var(--article, 46rem); margin: 0 auto 8px; }
-.updates-head .page-lede { margin-left: 0; margin-right: 0; }
+.updates-head { text-align: center; max-width: var(--article, 46rem); margin: 0 auto 8px; }
 .updates-kicker {
   display: inline-block; margin-bottom: 10px;
   font-family: var(--mono); font-size: var(--fs-1); color: var(--text-3);
@@ -2219,7 +2216,7 @@ body[data-view="clean"] .nav-download,
   color: var(--text-2); letter-spacing: 0.01em;
 }
 .cl-date {
-  font-family: var(--mono); font-size: var(--fs-1); letter-spacing: 0.02em;
+  font-family: var(--mono); font-size: var(--fs-1); letter-spacing: var(--label-track);
   color: var(--text-3);
 }
 .cl-tag {
@@ -2285,7 +2282,7 @@ body[data-view="clean"] .nav-download,
   display: grid; place-items: center; flex: none;
   width: 24px; height: 24px;
   color: var(--text-2);
-  transition: color 140ms;
+  transition: color var(--speed);
 }
 .coin-icon svg { width: 18px; height: 18px; display: block; }
 /* the glyphs are the coins', not drawings of them. each is sized by its own
@@ -2298,7 +2295,7 @@ body[data-view="clean"] .nav-download,
 .donate-id { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .donate-label {
   font-family: var(--mono); font-size: var(--fs-2); color: var(--text-3);
-  text-transform: lowercase; letter-spacing: 0.02em;
+  letter-spacing: var(--label-track);
 }
 .donate-value {
   font-family: var(--mono); font-size: var(--fs-3); color: var(--text);
@@ -2331,7 +2328,7 @@ a.donate-value:hover { text-decoration: underline; }
   margin: 0 0 10px; padding: 11px 12px;
   border: 1px solid var(--stroke-2); border-radius: var(--r-md);
   background: var(--surface); text-decoration: none;
-  transition: border-color 140ms, background 140ms;
+  transition: border-color var(--speed), background var(--speed);
 }
 .donate-card:hover { border-color: var(--text); background: var(--surface-2); }
 .donate-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
@@ -2343,7 +2340,7 @@ a.donate-value:hover { text-decoration: underline; }
 .donate-card-copy { display: grid; gap: 2px; min-width: 0; }
 .donate-card-copy b { color: var(--text); font-size: var(--fs-4); font-weight: 600; }
 .donate-card-copy span { color: var(--text-3); font-size: var(--fs-2); }
-.donate-card-go { color: var(--text-3); transition: transform 160ms var(--ease), color 140ms; }
+.donate-card-go { color: var(--text-3); transition: transform 160ms var(--ease), color var(--speed); }
 .donate-card-go svg { width: 15px; height: 15px; }
 .donate-card:hover .donate-card-go { transform: translateX(3px); color: var(--text); }
 .donate-or {
@@ -2405,7 +2402,7 @@ a.donate-value:hover { text-decoration: underline; }
   margin-left: auto; display: grid; place-items: center;
   width: 28px; height: 28px; border-radius: 8px;
   color: var(--text-3); background: transparent;
-  transition: color 120ms, background 120ms;
+  transition: color var(--speed), background var(--speed);
 }
 .tip-close svg { width: 14px; height: 14px; }
 .tip-close:hover { color: var(--text); background: var(--surface-2); }
@@ -2422,7 +2419,7 @@ a.donate-value:hover { text-decoration: underline; }
     padding: 4px 14px 14px;
     animation: tip-up 300ms var(--ease-out) both;
   }
-  .tip-pop.is-closing { animation: tip-down 220ms cubic-bezier(0.45, 0, 0.7, 0.2) both; }
+  .tip-pop.is-closing { animation: tip-down 220ms var(--ease-in) both; }
   @keyframes tip-up {
     0%   { transform: translateY(100%); }
     72%  { transform: translateY(-3px); }
@@ -2458,7 +2455,7 @@ a.donate-value:hover { text-decoration: underline; }
 .page-article { --article: 38rem; }
 .page-article .page-h1,
 .page-article .page-lede {
-  max-width: var(--article); margin-left: auto; margin-right: auto; text-align: left;
+  max-width: var(--article); margin-left: auto; margin-right: auto; text-align: center;
 }
 .page-article .page-lede { margin-top: 6px; }
 
@@ -2474,7 +2471,7 @@ a.donate-value:hover { text-decoration: underline; }
 .terms h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .terms h2 .num {
   font-family: var(--mono); font-size: var(--fs-1); font-weight: 400;
-  color: var(--text-3); letter-spacing: 0.08em; font-variant-numeric: tabular-nums;
+  color: var(--text-3); letter-spacing: var(--label-track); font-variant-numeric: tabular-nums;
 }
 .terms p { margin: 0; color: var(--text-2); font-size: var(--fs-3); line-height: 1.72; }
 .terms p + p { margin-top: 9px; }
@@ -2550,8 +2547,14 @@ a.donate-value:hover { text-decoration: underline; }
   color: var(--text-3); font-family: var(--mono); font-size: var(--label);
 }
 .remux-help summary::-webkit-details-marker { display: none; }
-.remux-help summary::before { content: "+"; width: 9px; }
-.remux-help[open] summary::before { content: "\2212"; }
+/* the same chevron as the Files section above it, drawn from the same path */
+.remux-help summary::before {
+  content: ""; width: 11px; height: 11px; flex: none; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 3 4 5-4 5'/%3E%3C/svg%3E") center / 11px 11px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 3 4 5-4 5'/%3E%3C/svg%3E") center / 11px 11px no-repeat;
+  transition: transform 150ms var(--ease);
+}
+.remux-help[open] summary::before { transform: rotate(90deg); }
 .remux-help-body { display: grid; gap: 8px; padding-bottom: 14px; max-width: 66ch; }
 .remux-help-body p { color: var(--text-3); font-size: var(--fs-3); line-height: 1.65; }
 .remux-help-body b { color: var(--text-2); font-weight: 600; }
@@ -2617,7 +2620,7 @@ a.donate-value:hover { text-decoration: underline; }
   animation: drop-in 220ms var(--ease-out) both;
 }
 .nav-menu a {
-  transition: background 120ms ease-out, color 120ms ease-out, padding-left 120ms ease-out;
+  transition: background var(--speed), color var(--speed), padding-left 120ms ease-out;
   padding: 7px 9px; border-radius: var(--r-sm);
   color: var(--text-2); font-family: var(--mono); font-size: var(--fs-2);
 }
@@ -2823,7 +2826,7 @@ a.donate-value:hover { text-decoration: underline; }
 .shortcut-tag {
   display: inline-block; margin-right: 7px; padding: 1px 7px;
   border: 1px solid var(--stroke); border-radius: 999px;
-  font-family: var(--mono); font-size: var(--fs-1); letter-spacing: 0.04em;
+  font-family: var(--mono); font-size: var(--fs-1); letter-spacing: var(--label-track);
   color: var(--text-3); vertical-align: 1px;
 }
 
@@ -2844,7 +2847,7 @@ a.donate-value:hover { text-decoration: underline; }
   display: grid; place-items: center;
   border-radius: var(--r-full);
   background: var(--text); color: var(--bg);
-  font-family: var(--mono); font-size: 9px; font-weight: 600; line-height: 1;
+  font-family: var(--mono); font-size: var(--fs-1); font-weight: 600; line-height: 1;
 }
 .dock.is-open .dock-btn { color: var(--text); background: var(--surface-2); border-color: var(--stroke); }
 .dock-panel {
@@ -3010,7 +3013,7 @@ a.donate-value:hover { text-decoration: underline; }
   align-items: center; gap: 13px;
   padding: 15px 16px;
   border-bottom: 1px solid var(--stroke);
-  transition: background 140ms ease-out;
+  transition: background var(--speed);
 }
 .support-row:last-child { border-bottom: 0; }
 .support-row:hover { background: var(--surface-2); }
@@ -3019,7 +3022,7 @@ a.donate-value:hover { text-decoration: underline; }
   display: grid; place-items: center;
   width: 36px; height: 36px; border-radius: 10px;
   border: 1px solid var(--stroke); color: var(--text-2);
-  transition: color 140ms, border-color 140ms, transform 160ms var(--ease);
+  transition: color var(--speed), border-color var(--speed), transform 160ms var(--ease);
 }
 .support-icon svg { width: 16px; height: 16px; }
 .support-row:hover .support-icon {
@@ -3030,7 +3033,7 @@ a.donate-value:hover { text-decoration: underline; }
 .support-copy span { font-size: var(--fs-2); color: var(--text-3); }
 .support-go {
   display: grid; place-items: center; color: var(--text-3);
-  transition: transform 160ms var(--ease), color 140ms;
+  transition: transform 160ms var(--ease), color var(--speed);
 }
 .support-go svg { width: 15px; height: 15px; }
 .support-row:hover .support-go { transform: translateX(3px); color: var(--text); }
@@ -3042,7 +3045,7 @@ a.donate-value:hover { text-decoration: underline; }
   border: 1px solid var(--stroke-2);
   border-radius: 12px;
   background: var(--surface-2);
-  transition: border-color 140ms ease-out, background 140ms ease-out;
+  transition: border-color var(--speed), background var(--speed);
 }
 .support-primary:hover { border-color: var(--text); background: var(--surface-3); }
 .support-primary .support-icon {
@@ -3069,7 +3072,7 @@ a.donate-value:hover { text-decoration: underline; }
 .support-alt-lede {
   display: flex; align-items: center; gap: 12px;
   margin: 0 0 10px;
-  font-family: var(--mono); font-size: var(--fs-1); letter-spacing: 0.02em;
+  font-family: var(--mono); font-size: var(--fs-1); letter-spacing: var(--label-track);
   color: var(--text-3);
 }
 .support-alt-lede::after {
@@ -3087,13 +3090,13 @@ a.donate-value:hover { text-decoration: underline; }
   padding: 11px 12px;
   border: 0; border-bottom: 1px solid var(--stroke);
   background: transparent;
-  transition: background 140ms;
+  transition: background var(--speed);
 }
 .addr:last-child { border-bottom: 0; }
 .addr:hover { background: var(--surface); }
 .addr-left { display: grid; gap: 3px; min-width: 0; }
 .addr-label {
-  font-family: var(--mono); font-size: var(--fs-1); letter-spacing: 0.03em;
+  font-family: var(--mono); font-size: var(--fs-1); letter-spacing: var(--label-track);
   color: var(--text-3);
 }
 .addr-value {
@@ -3109,7 +3112,7 @@ a.addr-value:hover { color: var(--text); }
   border-radius: 9px; border: 1px solid var(--stroke);
   background: var(--surface); color: var(--text-2);
   font-family: var(--mono); font-size: var(--fs-1);
-  transition: color 120ms, border-color 120ms, background 120ms;
+  transition: color var(--speed), border-color var(--speed), background var(--speed);
 }
 .addr-copy svg { width: 13px; height: 13px; }
 .addr-copy:hover { color: var(--text); border-color: var(--stroke-2); background: var(--surface); }
@@ -3140,7 +3143,7 @@ a.addr-value:hover { color: var(--text); }
   margin-top: 26px; padding: 18px 16px 14px;
   border: 1px solid var(--stroke); border-radius: var(--r-lg); background: var(--bg-elev);
 }
-.share-head h2 { margin: 0 0 4px; font-size: 1rem; font-weight: 500; }
+.share-head h2 { margin: 0 0 4px; font-size: var(--fs-6); font-weight: 500; }
 .share-head p { margin: 0; max-width: 52ch; color: var(--text-3); font-size: var(--fs-3); line-height: 1.55; }
 .share-actions { display: grid; gap: 7px; margin-top: 14px; }
 .share-copy-btn {
@@ -3149,7 +3152,7 @@ a.addr-value:hover { color: var(--text); }
   border-radius: var(--r-sm); border: 1px solid var(--stroke);
   background: var(--surface); color: var(--text-2);
   font-family: var(--mono); font-size: var(--fs-2);
-  transition: color 140ms, border-color 140ms, background 140ms;
+  transition: color var(--speed), border-color var(--speed), background var(--speed);
 }
 .share-copy-btn svg { width: 13px; height: 13px; }
 .share-copy-btn:hover { color: var(--text); border-color: var(--stroke-2); background: var(--surface-2); }
@@ -3168,9 +3171,9 @@ a.addr-value:hover { color: var(--text); }
   border-radius: var(--r-sm); border: 1px solid var(--stroke);
   color: var(--text-3);
   font-family: var(--mono); font-size: var(--fs-2);
-  transition: color 140ms, border-color 140ms, background 140ms, transform 140ms var(--ease);
+  transition: color var(--speed), border-color var(--speed), background var(--speed), transform 140ms var(--ease);
 }
-.share-icon { display: inline-flex; flex: none; color: var(--text-3); transition: color 140ms; }
+.share-icon { display: inline-flex; flex: none; color: var(--text-3); transition: color var(--speed); }
 .share-icon { width: 20px; height: 20px; }
 .share-icon svg { width: 20px; height: 20px; display: block; }
 /* the x glyph fills its whole box while the others sit inside padding, so at
@@ -3183,7 +3186,7 @@ a.addr-value:hover { color: var(--text); }
 .share-chip[data-share="threads"] .share-icon svg { width: 18px; height: 18px; }
 .share-chip[data-share="bsky"] .share-icon svg { width: 18px; height: 18px; }
 /* the icon leans into the hover a hair before the row does */
-.share-chip .share-icon { transition: transform 200ms var(--ease), color 140ms; }
+.share-chip .share-icon { transition: transform 200ms var(--ease), color var(--speed); }
 .share-chip:hover .share-icon { transform: translateY(-1px) scale(1.06); }
 @media (prefers-reduced-motion: reduce) {
   .share-chip:hover .share-icon { transform: none; }
@@ -3237,7 +3240,6 @@ a.addr-value:hover { color: var(--text); }
      quiet line under it */
   .addr-left { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
   .addr-value { flex: 1 1 100%; order: -1; }
-  .addr-label::after { content: "·"; margin-left: 7px; color: var(--text-3); opacity: .45; }
   .addr-copy { grid-column: auto; width: 44px; height: 44px; padding: 0; }
   .addr-copy span { display: none; }
   .addr-copy svg { width: 15px; height: 15px; }
@@ -3364,7 +3366,7 @@ a.addr-value:hover { color: var(--text); }
     border-radius: 11px; border: 1px solid var(--stroke);
     background: var(--surface);
     color: var(--text-3);
-    font-family: var(--mono); font-size: var(--fs-1); letter-spacing: 0.02em;
+    font-family: var(--mono); font-size: var(--fs-1); letter-spacing: var(--label-track);
     transition: color 110ms, background 110ms, border-color 110ms;
   }
   .mbar-item svg { width: 20px; height: 20px; }
@@ -3422,13 +3424,13 @@ a.addr-value:hover { color: var(--text); }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   /* cards lift a pixel and grow an arrow: "this opens something" */
   .tool-card {
-    transition: border-color 140ms ease-out, background 140ms ease-out,
+    transition: border-color var(--speed), background var(--speed),
                 translate 220ms var(--ease);
   }
   .tool-card:hover { translate: 0 -1px; }
   .tool-card:active { translate: 0 0; }
   .tool-card:hover::after { opacity: 1; transform: translate(0, -50%); }
-  .tool-card-icon { transition: color 140ms, border-color 140ms, translate 220ms var(--ease); }
+  .tool-card-icon { transition: color var(--speed), border-color var(--speed), translate 220ms var(--ease); }
   .tool-card:hover .tool-card-icon { translate: 0 -1px; }
 
   /* mode icons nod when you point at them */
@@ -3437,14 +3439,14 @@ a.addr-value:hover { color: var(--text); }
 
   /* chips, queue rows and icon buttons share the same one-pixel lift */
   .source-chip {
-    transition: color 140ms, border-color 140ms, background 140ms,
+    transition: color var(--speed), border-color var(--speed), background var(--speed),
                 translate 200ms var(--ease);
   }
   .source-chip:hover { translate: 0 -1px; }
-  .qitem { transition: border-color 140ms, translate 200ms var(--ease); }
+  .qitem { transition: border-color var(--speed), translate 200ms var(--ease); }
   .qitem:hover { translate: 0 -1px; }
   .icon-btn {
-    transition: color 140ms, background 140ms, border-color 140ms,
+    transition: color var(--speed), background var(--speed), border-color var(--speed),
                 translate 200ms var(--ease);
   }
   .icon-btn:hover { translate: 0 -1px; }
@@ -3584,8 +3586,8 @@ a.addr-value:hover { color: var(--text); }
   margin-left: auto; padding: 4px 8px;
   border: 0; border-radius: var(--r-sm); background: none;
   color: var(--text-3); font-family: var(--mono); font-size: var(--fs-1);
-  cursor: pointer; letter-spacing: 0.04em;
-  transition: color 140ms, background 140ms;
+  cursor: pointer; letter-spacing: var(--label-track);
+  transition: color var(--speed), background var(--speed);
 }
 .recent-clear:hover { color: var(--text); background: var(--surface-2); }
 .recent-clear:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
@@ -3771,7 +3773,7 @@ a.addr-value:hover { color: var(--text); }
   background: currentColor; color: var(--text-3);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12h14'/%3E%3Cpath d='m12.5 6 6 6-6 6'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12h14'/%3E%3Cpath d='m12.5 6 6 6-6 6'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
-  transition: transform 160ms var(--ease), color 140ms;
+  transition: transform 160ms var(--ease), color var(--speed);
 }
 .sources-more:hover .sources-more-go { transform: translateX(3px); color: var(--text); }
 
@@ -3790,7 +3792,7 @@ a.addr-value:hover { color: var(--text); }
   align-items: baseline; gap: 10px;
   padding: 9px 12px; border: 1px solid var(--stroke); border-radius: var(--r-md);
   background: var(--bg-elev); color: var(--text-2); text-decoration: none;
-  transition: border-color 140ms, background 140ms, color 140ms;
+  transition: border-color var(--speed), background var(--speed), color var(--speed);
 }
 .source-row::after {
   content: ""; justify-self: end; align-self: center;

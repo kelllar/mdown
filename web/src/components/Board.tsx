@@ -12,7 +12,7 @@ interface Entry {
 }
 
 const BOARD_ENABLED = typeof location !== "undefined" && /[?&]board=(?!0)/.test(location.search);
-const TAG = "public · no name · no account";
+const TAG = "public, no name, no account";
 
 function ago(stamp: number): string {
   const s = Math.max(0, Math.floor(Date.now() / 1000 - Number(stamp || 0)));
