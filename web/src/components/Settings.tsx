@@ -146,7 +146,6 @@ function InstancePane() {
         <p className="instance-error" hidden={!inst.error}>{inst.error}</p>
         <p className="instance-links">
           <a href="status.html" target="_blank" rel="noopener">status page</a>
-          <span aria-hidden="true">·</span>
           <a href={base ? base.replace(/\/+$/, "") + "/health" : "#"} target="_blank" rel="noopener">health</a>
         </p>
       </div>

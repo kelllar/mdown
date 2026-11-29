@@ -18,8 +18,14 @@
   display: inline-flex; align-items: center; gap: 8px; margin: 0;
   font-size: var(--label); color: var(--text-3);
 }
+.tj-state {
+  display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px;
+  border: 1px solid var(--stroke); border-radius: var(--r-full);
+  font-family: var(--mono); font-size: var(--fs-1); color: var(--text-3);
+}
+.tj-state.is-open { color: var(--text-2); }
 .tj-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); }
-.tj-dot.is-open { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 18%, transparent); }
+.tj-state.is-open .tj-dot { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 18%, transparent); }
 .tj-title {
   margin: 0; font-family: var(--mono); font-weight: 500;
   font-size: clamp(26px, 6vw, 36px); line-height: 1.1; letter-spacing: -0.02em; color: var(--text);

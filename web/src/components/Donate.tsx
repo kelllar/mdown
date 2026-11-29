@@ -82,8 +82,8 @@ export function DonateView({ hidden }: { hidden: boolean }) {
   return (
     <main className="wrap tj" data-view-panel="donate" hidden={hidden}>
       <header className="tj-intro">
-        <p className="tj-kicker"><span className={cx("tj-dot", open && "is-open")} aria-hidden="true" />tip jar · {open ? "open" : "closed"}</p>
-        <h1 className="tj-title">keep mdown free.</h1>
+        <p className="tj-kicker">tip jar<span className={cx("tj-state", open && "is-open")}><span className="tj-dot" aria-hidden="true" />{open ? "open" : "closed"}</span></p>
+        <h1 className="tj-title">Keep mdown free.</h1>
         <p className="tj-lede">no ads, no accounts, no tracking. a tip pays for the server and buys nothing else. if it didn't earn one, keep using it anyway.</p>
         <ul className="tj-facts">
           <li><b>buys nothing</b><span>no tier, no badge, no faster queue</span></li>
