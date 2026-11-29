@@ -1988,12 +1988,13 @@ body[data-view="clean"] .nav-download,
   border: 1px solid var(--stroke); background: transparent;
   color: var(--text-2); font-family: var(--mono); font-size: var(--fs-2);
   cursor: pointer; touch-action: manipulation;
-  transition: color 160ms ease-out, border-color 160ms ease-out, background 160ms ease-out;
+  transition: color 240ms var(--ease), border-color 240ms var(--ease), background-color 240ms var(--ease);
 }
 .sources-glyph {
   width: 15px; height: 15px; flex: none;
-  /* short and front-loaded: a quarter turn that starts when the press lands */
-  transition: transform 150ms var(--ease-out);
+  /* one smooth eighth of a turn with a long soft stop, the same both ways */
+  transition: transform 380ms var(--ease-out);
+  transform-origin: 50% 50%;
 }
 /* plus, turned once: the same control says "open" and "close" */
 .sources-toggle[aria-expanded="true"] .sources-glyph { transform: rotate(45deg); }
@@ -2002,10 +2003,7 @@ body[data-view="clean"] .nav-download,
 .sources-toggle[aria-expanded="true"] {
   color: var(--text); border-color: var(--stroke-2); background: var(--surface-2);
 }
-.sources-toggle[aria-expanded="true"] .sources-glyph,
-.sources-toggle[aria-expanded="true"]:hover .sources-glyph {
-  transform: rotate(45deg) scale(1.06);
-}
+.sources-toggle[aria-expanded="true"]:hover .sources-glyph { transform: rotate(45deg); }
 
 /* a sheet's backdrop; on a desktop the panel is a dropdown and needs none */
 .sources-veil {
