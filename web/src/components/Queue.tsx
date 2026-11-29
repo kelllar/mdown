@@ -1,4 +1,4 @@
-import { Fragment, memo } from "react";
+import { memo } from "react";
 import { ICONS } from "../status-icons";
 import { markFor, marksStore } from "../service-marks";
 import {
@@ -113,13 +113,17 @@ const Row = memo(function Row({ item }: { item: QueueItem; v: number }) {
         style={item.thumb ? { backgroundImage: "url(" + JSON.stringify(item.thumb) + ")" } : undefined} />
       <div className="q-body">
         <div className="q-title">{titleFor(item)}</div>
+        {/* every part carries the dot before it; the first part of each line
+            has its dot clipped off, so a wrapped line never starts or ends on one */}
         <div className="q-meta">
-          {meta.map((p, i) => (
-            <Fragment key={i}>
-              {i > 0 && <span className="sep" />}
-              <span className={p.err ? "q-err" : undefined}>{p.text}</span>
-            </Fragment>
-          ))}
+          <div className="q-meta-in">
+            {meta.map((p, i) => (
+              <span key={i} className={cx("q-part", p.err && "q-err")}>
+                <span className="sep" aria-hidden="true" />
+                <span className="q-text">{p.text}</span>
+              </span>
+            ))}
+          </div>
         </div>
       </div>
       <div className="q-actions">
@@ -157,9 +161,9 @@ const Row = memo(function Row({ item }: { item: QueueItem; v: number }) {
           <Btn label="Remove" onClick={() => removeItem(item)}><IconClose /></Btn>
         )}
         {finished && item.blob && (
-          <button type="button" className="q-save" title={"Save " + (item.filename || "file")} aria-label={"Save " + (item.filename || "file")}
+          <button type="button" className="q-save" title={"Download " + (item.filename || "file")} aria-label={"Download " + (item.filename || "file")}
             onClick={() => saveBlob(item)}>
-            <IconSave /><span>save</span>
+            <IconSave /><span>download</span>
           </button>
         )}
       </div>
