@@ -190,6 +190,9 @@ func (w *statusWriter) Flush() {
 	}
 }
 
+// Unwrap lets http.ResponseController reach the connection (deadlines).
+func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
 // ReadFrom keeps sendfile available for file tunnels.
 func (w *statusWriter) ReadFrom(r io.Reader) (int64, error) {
 	if !w.wrote {
@@ -982,13 +985,47 @@ func (s *Server) boardEdit(w http.ResponseWriter, r *http.Request, op func(strin
 func (s *Server) fileHeaders(w http.ResponseWriter, r *http.Request, filename, mime string) {
 	h := w.Header()
 	h.Set("Content-Type", mime)
-	h.Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(filename))
+	h.Set("Content-Disposition", contentDisposition(filename))
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; sandbox")
 	h.Set("X-Frame-Options", "DENY")
 	s.cors(w, r)
+}
+
+// contentDisposition names the download twice (RFC 6266): a plain ASCII
+// filename for old clients and the exact UTF-8 one in filename*. Neither can
+// carry a quote, a backslash or a control character out of its parameter.
+func contentDisposition(name string) string {
+	var plain, ext strings.Builder
+	for _, r := range name {
+		if r < 0x20 || r >= 0x7f || r == '"' || r == '\\' {
+			plain.WriteByte('_')
+		} else {
+			plain.WriteRune(r)
+		}
+	}
+	const hexDigits = "0123456789ABCDEF"
+	for _, c := range []byte(name) {
+		if attrChar(c) {
+			ext.WriteByte(c)
+		} else {
+			ext.WriteByte('%')
+			ext.WriteByte(hexDigits[c>>4])
+			ext.WriteByte(hexDigits[c&15])
+		}
+	}
+	return `attachment; filename="` + plain.String() + `"; filename*=UTF-8''` + ext.String()
+}
+
+// attrChar is RFC 8187's attr-char: what filename* may carry unescaped.
+func attrChar(c byte) bool {
+	switch {
+	case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+		return true
+	}
+	return strings.IndexByte("!#$&+-.^_`|~", c) >= 0
 }
 
 func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request, token string) error {
@@ -1069,7 +1106,8 @@ func (s *Server) serveStream(w http.ResponseWriter, r *http.Request, token strin
 		}
 		w.WriteHeader(status)
 	}
-	out := &flushWriter{w: w}
+	out := &flushWriter{w: w, rc: http.NewResponseController(w)}
+	defer out.done()
 	var n int64
 	if p.Kind == "proxy" {
 		n, err = s.stream.proxy(r.Context(), p, r.Header.Get("Range"), out, head)
@@ -1097,14 +1135,24 @@ func (s *Server) serveStream(w http.ResponseWriter, r *http.Request, token strin
 	return true, nil
 }
 
+// streamWriteIdle is how long one write to a stream's client may stall. A
+// client that stops reading but keeps the connection open would otherwise
+// hold a stream slot, an ffmpeg process and the source fetches forever.
+var streamWriteIdle = 60 * time.Second
+
 // flushWriter pushes bytes out as they arrive instead of buffering 4 KB.
 type flushWriter struct {
 	w       http.ResponseWriter
+	rc      *http.ResponseController
 	pending int
 	started bool
+	timed   bool
 }
 
 func (f *flushWriter) Write(p []byte) (int, error) {
+	if f.rc != nil {
+		f.timed = f.rc.SetWriteDeadline(time.Now().Add(streamWriteIdle)) == nil
+	}
 	n, err := f.w.Write(p)
 	f.pending += n
 	// the first bytes go out at once, so the page shows progress immediately
@@ -1116,4 +1164,11 @@ func (f *flushWriter) Write(p []byte) (int, error) {
 		f.pending = 0
 	}
 	return n, err
+}
+
+// done lifts the write deadline, so a kept-alive connection is not cut later.
+func (f *flushWriter) done() {
+	if f.timed {
+		_ = f.rc.SetWriteDeadline(time.Time{})
+	}
 }
