@@ -8,9 +8,6 @@ import { createStore } from "../store";
 import { modalStore, queueStore } from "../queue";
 import { useFocusReturn } from "./Header";
 
-/** set by the nudge: the jar it opens takes focus on its close button */
-let focusCloseOnOpen = false;
-
 /* ------------------------------------------------------------------ */
 /* the tip jar popover: card, coins, and the way to the full page      */
 /* ------------------------------------------------------------------ */
@@ -68,8 +65,8 @@ export function TipPop({ anchor }: { anchor: React.RefObject<HTMLElement | null>
     return a && a.getClientRects().length ? a : document.querySelector<HTMLElement>('.mobile-bar [data-tab="donate"]');
   });
   useEffect(() => {
-    if (!open || !mounted || !focusCloseOnOpen) return;
-    focusCloseOnOpen = false;
+    // a dialog: focus moves into it, onto its first button
+    if (!open || !mounted) return;
     close.current?.focus({ preventScroll: true });
   }, [open, mounted]);
 
@@ -224,7 +221,6 @@ export function TipNudge() {
       <button type="button" className="tn-tip" onClick={() => {
         nudgeStore.set(false);
         quiet(30 * 24);
-        focusCloseOnOpen = true;
         uiStore.set((s) => ({ ...s, panel: "tip" }));
       }}><IconHeart /><span>leave a tip</span></button>
       <button type="button" className="tn-close" aria-label="dismiss" onClick={() => {

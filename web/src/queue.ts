@@ -7,7 +7,7 @@ import {
   settingsStore, toast,
 } from "./store";
 import {
-  copyText, detectService, prefersAudio, filenameFromDisposition, formatBytes, hostOf, IS_IOS, IS_TOUCH, parseUrls, resolveUrl,
+  abortError, copyText, detectService, prefersAudio, filenameFromDisposition, formatBytes, hostOf, IS_IOS, IS_TOUCH, parseUrls, resolveUrl,
   safeFilename, safeImageUrl, SAVED_WHERE,
 } from "./util";
 
@@ -451,7 +451,7 @@ async function runItem(item: QueueItem): Promise<void> {
       return;
     }
     setStatus(item, "working", "requesting");
-    const token = await getTurnstileToken();
+    const token = await getTurnstileToken(controller.signal);
     const payload = buildBody(item.url, item.mode);
     if (token) payload.turnstileToken = token;
     const res = await fetch(apiEndpoint(), {
@@ -593,6 +593,8 @@ async function downloadTunnel(item: QueueItem, url: string, filename: string): P
     } catch {
       code = "";
     }
+    // a cancel while the error body was read is a cancel, not a "direct link"
+    if (controller.signal.aborted) throw abortError();
     if (code) {
       handleApiError(item, code);
       return;
@@ -917,7 +919,9 @@ export function switchToAlternative(item: QueueItem): void {
 }
 
 export function retryItem(item: QueueItem): void {
-  Object.assign(item, { error: "", ref: "", received: 0, speed: 0, indeterminate: true, filename: "", started: 0 });
+  // the same reset as retryFailed: a row that used up its rate-limit waits
+  // gets them back, and no old size or wait shows on the new try
+  Object.assign(item, { error: "", ref: "", received: 0, speed: 0, indeterminate: true, filename: "", started: 0, waits: 0, peak: 0, size: 0, waitUntil: 0 });
   setStatus(item, "queued", "queued");
   pump();
 }

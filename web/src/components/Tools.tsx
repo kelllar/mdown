@@ -1,15 +1,27 @@
 import { useEffect } from "react";
-import { CLEAN_HTML, REMUX_HTML, SUBS_HTML } from "../tools/markup";
 import { toast } from "../store";
 
-/* The three local tools run ffmpeg.wasm in the tab. Their code (and the 31 MB
-   engine) loads only when a tool is first opened, never for the downloader. */
+/* The three local tools run ffmpeg.wasm in the tab. Their markup, their code
+   (and the 31 MB engine) load only when a tool is first opened or pointed at,
+   never for the downloader. */
+
+export type ToolName = "remux" | "subs" | "clean";
 
 let loading: Promise<unknown> | null = null;
 
 export function loadTools(): Promise<unknown> {
   if (!loading) {
-    loading = import("../tools/remux")
+    loading = import("../tools/markup")
+      .then((m) => {
+        // the markup goes in before the tool modules, which bind to it on load;
+        // React renders these <main>s empty and never touches their contents
+        const markup: Record<ToolName, string> = { remux: m.REMUX_HTML, subs: m.SUBS_HTML, clean: m.CLEAN_HTML };
+        for (const name of Object.keys(markup) as ToolName[]) {
+          const main = document.querySelector<HTMLElement>(`main[data-view-panel="${name}"]`);
+          if (main && !main.firstChild) main.innerHTML = markup[name];
+        }
+      })
+      .then(() => import("../tools/remux"))
       .then(() => import("../tools/tools"))
       .catch((err) => {
         loading = null;
@@ -20,15 +32,9 @@ export function loadTools(): Promise<unknown> {
   return loading;
 }
 
-const MARKUP = { remux: REMUX_HTML, subs: SUBS_HTML, clean: CLEAN_HTML } as const;
-
-export function ToolView({ name, hidden }: { name: keyof typeof MARKUP; hidden: boolean }) {
+export function ToolView({ name, hidden }: { name: ToolName; hidden: boolean }) {
   useEffect(() => {
-    if (!hidden) void loadTools();
+    if (!hidden) void loadTools().catch(() => {});
   }, [hidden]);
-  // the markup is set once; the tool module owns everything inside it
-  return (
-    <main className="wrap" data-view-panel={name} id={name === "remux" ? "remux-view" : undefined} hidden={hidden}
-      dangerouslySetInnerHTML={{ __html: MARKUP[name] }} />
-  );
+  return <main className="wrap" data-view-panel={name} id={name === "remux" ? "remux-view" : undefined} hidden={hidden} />;
 }

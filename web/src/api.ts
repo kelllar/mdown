@@ -1,6 +1,6 @@
 import { DEFAULT_INSTANCE } from "./constants";
 import { clampBitrate, clampFormat, clampQuality, instanceStore, settingsStore, type InstanceInfo } from "./store";
-import { hostOf, normalizeInstance } from "./util";
+import { abortError, hostOf, normalizeInstance, untilAborted } from "./util";
 
 export function apiEndpoint(): string {
   const base = normalizeInstance(settingsStore.get().instance);
@@ -185,17 +185,20 @@ function loadTurnstile(): Promise<boolean> {
 }
 
 /** one token per request: parallel downloads queue here instead of racing for
- *  the single widget (the first one used to take the token and the rest sent none) */
+ *  the single widget (the first one used to take the token and the rest sent none).
+ *  A cancelled row stops waiting at once (AbortError), and its turn in the line
+ *  is skipped or cut short, so the rows behind it are not held up either. */
 let tokenChain: Promise<unknown> = Promise.resolve();
-export function getTurnstileToken(): Promise<string> {
-  const next = tokenChain.then(tokenOnce);
+export function getTurnstileToken(signal?: AbortSignal): Promise<string> {
+  const next = tokenChain.then(() => tokenOnce(signal));
   tokenChain = next.catch(() => {});
-  return next;
+  return untilAborted(next, signal);
 }
 
-async function tokenOnce(): Promise<string> {
+async function tokenOnce(signal?: AbortSignal): Promise<string> {
   const key = instanceStore.get().info?.turnstileSitekey;
   if (!key) return "";
+  if (signal?.aborted) throw abortError();
   try {
     if (!(await loadTurnstile()) || !window.turnstile) return "";
     const ts = window.turnstile;
@@ -214,7 +217,7 @@ async function tokenOnce(): Promise<string> {
     if (!widget) {
       const holder = document.createElement("div");
       holder.id = "turnstile-holder";
-      holder.style.cssText = "position:fixed;bottom:14px;right:14px;z-index:90;width:300px;height:70px;opacity:0;pointer-events:none";
+      holder.className = "turnstile-holder";
       document.body.appendChild(holder);
       widget = ts.render(holder, {
         sitekey: key,
@@ -222,14 +225,8 @@ async function tokenOnce(): Promise<string> {
         execution: "execute",
         callback: (t: string) => (token = t),
         // when Cloudflare needs a click, the box has to be seen and pressable
-        "before-interactive-callback": () => {
-          holder.style.opacity = "1";
-          holder.style.pointerEvents = "auto";
-        },
-        "after-interactive-callback": () => {
-          holder.style.opacity = "0";
-          holder.style.pointerEvents = "none";
-        },
+        "before-interactive-callback": () => holder.classList.add("is-shown"),
+        "after-interactive-callback": () => holder.classList.remove("is-shown"),
         "error-callback": () => (token = ""),
         "expired-callback": () => (token = ""),
       });
@@ -240,9 +237,11 @@ async function tokenOnce(): Promise<string> {
     } catch {
       /* waited on below */
     }
-    for (let i = 0; i < 200 && !token; i++) await new Promise((r) => setTimeout(r, 50));
-    const out = token;
+    for (let i = 0; i < 200 && !token && !signal?.aborted; i++) await new Promise((r) => setTimeout(r, 50));
+    const out = signal?.aborted ? "" : token;
     token = "";
+    // a cancelled wait may have left the challenge box up
+    if (signal?.aborted) document.getElementById("turnstile-holder")?.classList.remove("is-shown");
     try {
       ts.reset(widget);
     } catch {
