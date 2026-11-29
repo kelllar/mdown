@@ -78,6 +78,29 @@ function metaFor(item: QueueItem): { text: string; err: boolean }[] {
   return parts;
 }
 
+/** ♭ and ♯ drawn in the icons' line style: the mono face has neither, and a
+ *  fallback font's glyph sits wrong beside it */
+function KeyText({ text }: { text: string }) {
+  const parts = text.split(/([♭♯])/);
+  return (
+    <>
+      {parts.map((p, i) =>
+        p === "♭" ? (
+          <svg key={i} className="acc" viewBox="0 0 8 14" aria-label="flat" role="img">
+            <path d="M2 1v11.2c2.6-.9 4.4-2.4 4.4-4.2 0-1.7-1.8-2.3-4.4-.5" />
+          </svg>
+        ) : p === "♯" ? (
+          <svg key={i} className="acc" viewBox="0 0 10 14" aria-label="sharp" role="img">
+            <path d="M3.6 1.4v11.6M6.6 1v11.6M1.6 5.6l7-1.4M1.6 9.8l7-1.4" />
+          </svg>
+        ) : (
+          p
+        ),
+      )}
+    </>
+  );
+}
+
 /** key, Camelot and tempo under a finished row; a tap copies all three */
 function MusicLine({ item }: { item: QueueItem }) {
   const m = item.music;
@@ -93,14 +116,16 @@ function MusicLine({ item }: { item: QueueItem }) {
       <div className="q-music">
         <button type="button" className="q-music-tag" title={title} aria-label={"copy: " + text}
           onClick={() => void copyText(text).then((ok) => toast(ok ? "Copied " + text : "Couldn't copy", ok ? "info" : "warn"))}>
-          {m.key && <span className="q-music-key">{m.key}</span>}
+          {m.key && <span className="q-music-key"><span className="kt"><KeyText text={m.key} /></span></span>}
           {m.camelot && <span className="q-music-cam">{m.camelot}</span>}
           {m.bpm ? <span className="q-music-bpm">{m.bpm}<small>bpm</small></span> : null}
         </button>
       </div>
     );
   }
-  if (m?.state === "none" || !canAnalyzeMusic(item)) return null;
+  // said once, quietly, so a tap on "find key and bpm" never just vanishes
+  if (m?.state === "none") return <div className="q-music">no clear key or beat</div>;
+  if (!canAnalyzeMusic(item)) return null;
   return (
     <div className="q-music">
       <button type="button" className="q-music-ask" onClick={() => void analyzeMusic(item)}>find key and bpm</button>

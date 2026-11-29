@@ -41,6 +41,13 @@ describe("key and tempo", () => {
     const rebuilt = new Function("return (" + engine.toString() + ")()")() as ReturnType<typeof engine>;
     expect(Math.round(rebuilt(beat(140, 60, true, 30), SR).bpm)).toBe(140);
   });
+  test("noise has no key and no beat", () => {
+    let seed = 7;
+    const x = new Float32Array(SR * 30).map(() => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 0.4);
+    const r = analyze(x, SR);
+    expect(r.keyStrength).toBeLessThan(0.55);
+    expect(r.bpmConfidence).toBeLessThan(0.15);
+  });
   test("Camelot wheel", () => {
     expect(camelot(0, false)).toBe("8B");
     expect(camelot(9, true)).toBe("8A");

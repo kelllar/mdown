@@ -18,6 +18,9 @@ export interface MusicResult {
   minor: boolean;
   /** 0..1, margin of the chosen key over the next best one */
   keyConfidence: number;
+  /** -1..1, how well the chroma fits the chosen key's profile: music lands
+   *  near 0.6-0.9, speech and noise near 0.4-0.5 */
+  keyStrength: number;
   /** analysed span, seconds */
   seconds: number;
 }
@@ -182,14 +185,20 @@ export function engine() {
     };
     let best = 0;
     let bestScore = -1;
+    const score = (bpm: number) =>
+      comb(bpm, [1, 2, 4, 8]) * Math.sqrt(near(bpm)) * Math.exp(-0.5 * Math.pow(Math.log2(bpm / 125) / 0.9, 2));
     for (let bpm = 60; bpm <= 190; bpm += 0.1) {
-      const prior = Math.exp(-0.5 * Math.pow(Math.log2(bpm / 125) / 0.9, 2));
-      const s = comb(bpm, [1, 2, 4, 8]) * Math.sqrt(near(bpm)) * prior;
+      const s = score(bpm);
       if (s > bestScore) {
         bestScore = s;
         best = bpm;
       }
     }
+    // half or double time: the scores of the two are often within a hair, so
+    // a slightly different encode of the same beat could flip it. One reading
+    // in 85-175 BPM wins outright; with both in it, the better score does
+    const octaves = [best / 2, best, best * 2].filter((b) => b >= 85 && b < 175);
+    if (octaves.length && !octaves.includes(best)) best = octaves.reduce((a, b) => (score(b) > score(a) ? b : a));
     let fine = best;
     let fineScore = -1;
     for (let bpm = best - 0.3; bpm <= best + 0.3; bpm += 0.01) {
@@ -207,7 +216,7 @@ export function engine() {
   const MAJOR = [7.24, 3.5, 3.58, 2.85, 5.82, 4.56, 2.45, 6.99, 3.39, 4.56, 4.07, 4.46];
   const MINOR = [7.0, 3.14, 4.36, 5.4, 3.67, 4.09, 4.09, 6.2, 5.15, 3.53, 3.92, 3.59];
 
-  function key(x: Float32Array, sr: number): { tonic: number; minor: boolean; confidence: number } {
+  function key(x: Float32Array, sr: number): { tonic: number; minor: boolean; confidence: number; strength: number } {
     const n = 8192;
     const hop = 4096;
     const frames = Math.floor((x.length - n) / hop);
@@ -241,7 +250,7 @@ export function engine() {
         peaks.push(69 + 12 * Math.log2(f / 440), (m - floor) * (f < 260 ? 2 : 1));
       }
     }
-    if (peaks.length < 200) return { tonic: 0, minor: false, confidence: 0 };
+    if (peaks.length < 200) return { tonic: 0, minor: false, confidence: 0, strength: 0 };
     // tuning: the weighted circular mean of every peak's distance from a semitone
     let cs = 0;
     let sn = 0;
@@ -287,7 +296,7 @@ export function engine() {
     scores.sort((a, b) => b.r - a.r);
     const first = scores[0]!;
     const second = scores[1]!;
-    return { tonic: first.tonic, minor: first.minor, confidence: Math.max(0, Math.min(1, (first.r - second.r) * 5 + first.r * 0.3)) };
+    return { tonic: first.tonic, minor: first.minor, confidence: Math.max(0, Math.min(1, (first.r - second.r) * 5 + first.r * 0.3)), strength: first.r };
   }
 
   /** mono samples at any rate from 16 kHz up; analyses at most 150 s from
@@ -309,7 +318,7 @@ export function engine() {
     }
     const t = tempo(x, sr);
     const k = key(x, sr);
-    return { bpm: t.bpm, bpmConfidence: t.confidence, tonic: k.tonic, minor: k.minor, keyConfidence: k.confidence, seconds: x.length / sr };
+    return { bpm: t.bpm, bpmConfidence: t.confidence, tonic: k.tonic, minor: k.minor, keyConfidence: k.confidence, keyStrength: k.strength, seconds: x.length / sr };
   };
 }
 

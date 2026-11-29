@@ -780,6 +780,12 @@ a.ghost-btn { text-decoration: none; }
 .q-music-tag > span { display: inline-flex; align-items: center; gap: 3px; padding: 0 9px; white-space: nowrap; }
 .q-music-tag > span + span { border-left: 1px solid var(--stroke); }
 .q-music-key { color: var(--text); }
+/* one inline run, so the space before "minor" survives and ♭/♯ sit on the text's line */
+.q-music-key .kt { display: inline; white-space: nowrap; }
+.q-music-key .acc {
+  display: inline-block; width: 0.56em; height: 0.92em; margin: 0 0.1em 0 0.02em; vertical-align: -0.1em;
+  fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round;
+}
 .q-music-bpm small { font-size: inherit; color: var(--text-3); }
 .q-music-tag:hover { background: var(--surface-2); border-color: var(--stroke-strong); }
 .q-music-tag:focus-visible, .q-music-ask:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }

@@ -729,12 +729,14 @@ export async function analyzeMusic(item: QueueItem): Promise<void> {
     const r = await analyzeBlob(blob);
     if (r) {
       info = { state: "done" };
-      // weak readings are left out rather than shown as fact
-      if (r.keyConfidence > 0.05) {
+      // weak readings are left out rather than shown as fact: without a
+      // steady beat (speech, a vlog) the key must fit far better to count
+      const beat = r.bpm > 0 && r.bpmConfidence > 0.15;
+      if (r.keyStrength >= 0.55 && (beat || r.keyStrength >= 0.7)) {
         info.key = keyName(r.tonic, r.minor);
         info.camelot = camelot(r.tonic, r.minor);
       }
-      if (r.bpm && r.bpmConfidence > 0.15) {
+      if (beat) {
         info.bpm = Math.round(r.bpm);
         info.alt = Math.round(r.bpm >= 110 ? r.bpm / 2 : r.bpm * 2);
       }
