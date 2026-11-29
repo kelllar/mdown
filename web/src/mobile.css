@@ -546,3 +546,11 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 
 /* phones: the page under an open panel or sheet stays put */
 html.is-locked, html.is-locked body { overflow: hidden; overscroll-behavior: none; }
+
+/* phone on its side: the settings sections fit the short screen as a list of
+   compact rows instead of running under the bar */
+@media (hover: none) and (max-height: 520px) and (min-width: 560px) {
+  .sheet-head { padding-top: 10px; padding-bottom: 8px; }
+  .sheet-nav { gap: 2px; padding-top: 6px; padding-bottom: 6px; }
+  .sheet-nav-item { min-height: 32px; padding-top: 0; padding-bottom: 0; }
+}
