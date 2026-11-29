@@ -40,13 +40,63 @@ describe("key and tempo", () => {
   test("runs from source text alone, as the worker does", () => {
     const rebuilt = new Function("return (" + engine.toString() + ")()")() as ReturnType<typeof engine>;
     expect(Math.round(rebuilt(beat(140, 60, true, 30), SR).bpm)).toBe(140);
+    // the page prepares, the worker measures
+    const { x, sr } = analyze.prepare([beat(140, 60, true, 30)], SR);
+    expect(Math.round(rebuilt.measure(x, sr).bpm)).toBe(140);
   });
-  test("noise has no key and no beat", () => {
-    let seed = 7;
-    const x = new Float32Array(SR * 30).map(() => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 0.4);
+  test("44100 Hz reads like 22050 Hz", () => {
+    const lo = beat(128, 57, true);
+    const hi = new Float32Array(lo.length * 2);
+    for (let i = 0; i < hi.length; i++) hi[i] = lo[i >> 1]!;
+    const a = analyze(lo, SR);
+    const b = analyze(hi, 2 * SR);
+    expect(Math.abs(a.bpm - b.bpm)).toBeLessThan(0.5);
+    expect(keyName(b.tonic, b.minor)).toBe("A minor");
+    expect(Math.abs(a.seconds - b.seconds)).toBeLessThan(0.01);
+  });
+  test("stereo mixes to the same reading as mono", () => {
+    const x = beat(96, 51, false);
+    const mono = analyze.prepare([x], SR);
+    const stereo = analyze.prepare([x, x], SR);
+    expect(stereo.x.length).toBe(mono.x.length);
+    expect(stereo.sr).toBe(mono.sr);
+    let diff = 0;
+    for (let i = 0; i < mono.x.length; i++) diff = Math.max(diff, Math.abs(mono.x[i]! - stereo.x[i]!));
+    expect(diff).toBeLessThan(1e-6);
+  });
+  test("silence at the start and end is not part of the track", () => {
+    const music = beat(128, 57, true, 40);
+    const padded = new Float32Array(music.length + SR * 90);
+    padded.set(music, SR * 60);
+    const a = analyze(music, SR);
+    const b = analyze(padded, SR);
+    expect(b.seconds).toBeCloseTo(a.seconds, 1);
+    expect(Math.abs(b.bpm - 128)).toBeLessThan(1);
+    expect(keyName(b.tonic, b.minor)).toBe("A minor");
+  });
+  test("silence, short files and broken samples give no reading and no NaN", () => {
+    const empty = (r: ReturnType<typeof analyze>) => {
+      for (const v of Object.values(r)) expect(Number.isFinite(v as number) || typeof v === "boolean").toBe(true);
+      expect(r.bpmConfidence).toBe(0);
+      expect(r.keyStrength).toBeLessThan(0.55);
+    };
+    empty(analyze(new Float32Array(SR * 30), SR));
+    empty(analyze(new Float32Array(0), SR));
+    // too short for a tempo; a held chord still has a key
+    const short = analyze(beat(128, 57, true, 3), SR);
+    expect(short.bpm).toBe(0);
+    expect(short.bpmConfidence).toBe(0);
+    empty(analyze(new Float32Array(SR * 30).fill(0.5), SR));
+    empty(analyze(beat(128, 57, true), 0));
+    empty(analyze(beat(128, 57, true), NaN));
+    empty(analyze.measure(new Float32Array(0), 11025));
+    // a few broken samples in good music change nothing that matters
+    const x = beat(128, 57, true);
+    for (let i = 0; i < x.length; i += 50000) x[i] = i % 100000 ? NaN : Infinity;
     const r = analyze(x, SR);
-    expect(r.keyStrength).toBeLessThan(0.55);
-    expect(r.bpmConfidence).toBeLessThan(0.15);
+    expect(Math.abs(r.bpm - 128)).toBeLessThan(1);
+    expect(keyName(r.tonic, r.minor)).toBe("A minor");
+    expect(Number.isFinite(r.keyStrength)).toBe(true);
   });
   test("Camelot wheel", () => {
     expect(camelot(0, false)).toBe("8B");

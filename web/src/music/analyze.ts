@@ -3,6 +3,8 @@
 import { engine, type MusicResult } from "./engine";
 
 const RATE = 22050;
+// the page only cuts and mixes the samples; the closures cost nothing until used
+const { prepare } = engine();
 let worker: Worker | null = null;
 let seq = 0;
 const waiting = new Map<number, (r: MusicResult | null) => void>();
@@ -11,7 +13,7 @@ function getWorker(): Worker | null {
   if (worker) return worker;
   try {
     // the engine is one closed function: its source is the whole worker
-    const src = `const analyze=(${engine.toString()})();onmessage=(e)=>{const d=e.data;let r=null;try{r=analyze(d.x,d.rate)}catch(_){}postMessage({id:d.id,r})};`;
+    const src = `const run=(${engine.toString()})();onmessage=(e)=>{const d=e.data;let r=null;try{r=run.measure(d.x,d.sr)}catch(_){}postMessage({id:d.id,r})};`;
     const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
     worker = new Worker(url);
     URL.revokeObjectURL(url);
@@ -50,7 +52,8 @@ async function decode(data: ArrayBuffer): Promise<AudioBuffer | null> {
     try {
       return await new Promise<AudioBuffer>((resolve, reject) => {
         // Safari before 14.1 has only the callback form
-        const p = ctx.decodeAudioData(data.slice(0), resolve, reject) as Promise<AudioBuffer> | undefined;
+        // the one decode: data is handed over, not copied
+        const p = ctx.decodeAudioData(data, resolve, reject) as Promise<AudioBuffer> | undefined;
         p?.catch(reject);
       });
     } catch {
@@ -64,17 +67,18 @@ async function decode(data: ArrayBuffer): Promise<AudioBuffer | null> {
 export async function analyzeBlob(blob: Blob): Promise<MusicResult | null> {
   const w = getWorker();
   if (!w) return null;
-  const buffer = await decode(await blob.arrayBuffer());
+  let buffer = await decode(await blob.arrayBuffer());
   if (!buffer || buffer.duration < 8) return null;
-  const n = buffer.length;
-  const x = new Float32Array(n);
-  for (let c = 0; c < buffer.numberOfChannels; c++) {
-    const ch = buffer.getChannelData(c);
-    for (let i = 0; i < n; i++) x[i] = x[i]! + ch[i]! / buffer.numberOfChannels;
-  }
+  // only the analysed span goes to the worker, already mono and at about
+  // 11025 Hz: a few MB at most, whatever the file's length and channels
+  const channels: Float32Array[] = [];
+  for (let c = 0; c < buffer.numberOfChannels; c++) channels.push(buffer.getChannelData(c));
+  const { x, sr } = prepare(channels, buffer.sampleRate);
+  channels.length = 0;
+  buffer = null; // the decoded file can go before the worker is done
   const id = ++seq;
   return new Promise((resolve) => {
     waiting.set(id, resolve);
-    w.postMessage({ id, x, rate: buffer.sampleRate }, [x.buffer]);
+    w.postMessage({ id, x, sr }, [x.buffer]);
   });
 }
