@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   detectService, filenameFromDisposition, formatBytes, isIOS, normalizeInstance, parseUrls, prefersAudio, resolveUrl, safeFilename,
-  safeImageUrl, targetFromLocation,
+  safeImageUrl, targetFromLocation, untilAborted,
 } from "./util";
 
 describe("links", () => {
@@ -92,4 +92,31 @@ test("altFrom only accepts a plain YouTube watch link", async () => {
   expect(altFrom({ alt: { url: "https://evil.example/watch?v=goYgHnsQdtY" } })).toBeUndefined();
   expect(altFrom({})).toBeUndefined();
   expect(altFrom(undefined)).toBeUndefined();
+});
+
+describe("untilAborted", () => {
+  test("passes the value through when nothing aborts", async () => {
+    const c = new AbortController();
+    expect(await untilAborted(Promise.resolve(7), c.signal)).toBe(7);
+    expect(await untilAborted(Promise.resolve(8))).toBe(8);
+  });
+  test("rejects with an AbortError as soon as the signal fires", async () => {
+    const c = new AbortController();
+    const never = new Promise<number>(() => {});
+    const waiting = untilAborted(never, c.signal);
+    c.abort();
+    const err = await waiting.catch((e) => e);
+    expect(err).toBeInstanceOf(DOMException);
+    expect(err.name).toBe("AbortError");
+  });
+  test("rejects at once on a signal already aborted", async () => {
+    const c = new AbortController();
+    c.abort();
+    const err = await untilAborted(Promise.resolve(1), c.signal).catch((e) => e);
+    expect(err.name).toBe("AbortError");
+  });
+  test("passes a rejection through", async () => {
+    const err = await untilAborted(Promise.reject(new Error("x")), new AbortController().signal).catch((e) => e);
+    expect(err.message).toBe("x");
+  });
 });

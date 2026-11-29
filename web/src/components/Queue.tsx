@@ -1,6 +1,6 @@
-import { memo } from "react";
+import { memo, useEffect } from "react";
 import { ICONS } from "../status-icons";
-import { markFor, marksStore } from "../service-marks";
+import { loadMarks, markFor, marksStore } from "../service-marks";
 import {
   cancelAll, cancelItem, clearFinished, progressOf, FINISHED, modalStore, openSource, queueStore, queueSummary, removeItem, reportable,
   retryFailed, retryItem, saveAllReady, saveBlob, shareItem, switchToAlternative, type QueueItem,
@@ -11,9 +11,15 @@ import {
   IconClose, IconCopy, IconDots, IconFlag, IconOpen, IconRetry, IconSave, IconShare,
 } from "../icons";
 
-/** the logo for a service; re-renders once the logos have loaded */
+/** the logo for a service; the logos load when the first one is asked for,
+ *  and this re-renders once they have */
 export function useMark(service: string | null | undefined): string {
-  return markFor(useStore(marksStore), service);
+  const marks = useStore(marksStore);
+  const wanted = !!service && !marks;
+  useEffect(() => {
+    if (wanted) void loadMarks();
+  }, [wanted]);
+  return markFor(marks, service);
 }
 
 /** a service logo as an element, so a list can render many */

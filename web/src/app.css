@@ -3630,3 +3630,8 @@ html[data-embed="1"] .donate-hero { padding-top: 2px; }
 @media (display-mode: standalone) {
   [data-theme="light"] .topbar { background: linear-gradient(var(--accent) 0 env(safe-area-inset-top, 0px), var(--bg) 0); }
 }
+
+/* the Turnstile box (api.ts): unseen until Cloudflare needs a click */
+.turnstile-holder { position: fixed; bottom: 14px; right: 14px; z-index: var(--z-toast); width: 300px; height: 70px; opacity: 0; pointer-events: none; }
+.turnstile-holder.is-shown { opacity: 1; pointer-events: auto; }
+h1[tabindex="-1"]:focus { outline: none; }

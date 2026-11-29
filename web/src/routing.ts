@@ -64,6 +64,37 @@ export function navigate(view: View): void {
   uiStore.set((s) => ({ ...s, view, panel: "none", settingsOpen: false, helpOpen: false }));
   applyMeta(view);
   window.scrollTo({ top: 0 });
+  focusViewHeading(view);
+}
+
+/** a move to another view puts focus on its heading, not on <body>, so a
+ *  screen reader says where it is and Tab starts from the top of the view.
+ *  The view may still be loading (the tools, the tip page): it is waited for,
+ *  unless the person presses or types something first. */
+export function focusViewHeading(view: View, timeout = 4000): void {
+  if (view === "download") return;
+  let stop = false;
+  const cancel = () => (stop = true);
+  const done = () => {
+    stop = true;
+    document.removeEventListener("pointerdown", cancel, true);
+    document.removeEventListener("keydown", cancel, true);
+  };
+  document.addEventListener("pointerdown", cancel, true);
+  document.addEventListener("keydown", cancel, true);
+  const until = Date.now() + timeout;
+  const step = () => {
+    if (stop || uiStore.get().view !== view) return done();
+    const heading = document.querySelector<HTMLElement>(`main[data-view-panel="${view}"]:not([hidden]) h1`);
+    if (heading) {
+      if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+      return done();
+    }
+    if (Date.now() < until) setTimeout(step, 50);
+    else done();
+  };
+  setTimeout(step, 0);
 }
 
 export function startRouting(): void {

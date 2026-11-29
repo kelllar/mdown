@@ -8,12 +8,19 @@ import { detectService, parseUrls, targetFromLocation } from "./util";
 import { Header, MobileBar } from "./components/Header";
 import { askWhatToDownload, DownloadView } from "./components/Download";
 import { ToolView, loadTools } from "./components/Tools";
-import { Modals } from "./components/Modal";
-import { loadMarks } from "./service-marks";
 
 // what most visits never open loads only when it is opened
 const SettingsSheet = lazy(() => import("./components/Settings").then((m) => ({ default: m.SettingsSheet })));
 const DonateView = lazy(() => import("./components/Donate").then((m) => ({ default: m.DonateView })));
+const loadModals = () => import("./components/Modal");
+const LazyModals = lazy(() => loadModals().then((m) => ({ default: m.Modals })));
+
+/* the dialogs' code arrives with the first dialog (or while idle) */
+function Modals() {
+  const open = useStore(modalStore) !== null;
+  const help = useStore(uiStore, (s) => s.helpOpen);
+  return open || help ? <Suspense fallback={null}><LazyModals /></Suspense> : null;
+}
 import { MiniDock } from "./components/Queue";
 import { TipNudge } from "./components/Tip";
 import { cx } from "./util";
@@ -53,6 +60,8 @@ function useTheme() {
     const apply = () => {
       const resolved = theme === "light" || theme === "dark" ? theme : query.matches ? "dark" : "light";
       document.documentElement.dataset.theme = resolved;
+      // native controls (selects, scrollbars) follow the page, not the system
+      document.documentElement.style.colorScheme = resolved;
       document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolved === "dark" ? "#0a0a0b" : "#f6f6f7");
     };
     apply();
@@ -152,7 +161,7 @@ export function App() {
     });
     takeDeepLink();
     const idle = (cb: () => void) => ("requestIdleCallback" in window ? requestIdleCallback(cb, { timeout: 2500 }) : setTimeout(cb, 1200));
-    idle(() => void loadMarks());
+    idle(() => void loadModals().catch(() => {}));
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
