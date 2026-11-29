@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { checkInstance, fetchProbe, probeKey, probeSupported, ProbeError, readProbe, type ProbeData } from "../api";
-import { AUDIO_FIRST, DRM_SERVICES, HIDDEN_SERVICES } from "../constants";
+import { AUDIO_FIRST, BOARD_ENABLED, DRM_SERVICES, HIDDEN_SERVICES } from "../constants";
 import { effectiveMode, submitUrls } from "../queue";
 import {
   composerStore, historyStore, instanceStore, settingsStore, toast, uiStore, useStore,
@@ -10,7 +10,9 @@ import { BrandMark, IconCheck, IconClose, IconGet, IconAuto, IconNote, IconPaste
 import { Mark, useMark } from "./Queue";
 import { loadMarks } from "../service-marks";
 import { clockTime, copyText, cx, detectService, formatBytes, hostOf, IS_TOUCH, parseUrls } from "../util";
-import { Board } from "./Board";
+
+// the request board is off for nearly every visit: its code comes only when asked for
+const Board = lazy(() => import("./Board").then((m) => ({ default: m.Board })));
 
 function setText(text: string) {
   composerStore.set((s) => ({ ...s, text }));
@@ -504,7 +506,7 @@ export function DownloadView({ hidden }: { hidden: boolean }) {
         </a>
       </nav>
       <Recent />
-      <Board />
+      {BOARD_ENABLED && <Suspense fallback={null}><Board /></Suspense>}
     </main>
   );
 }

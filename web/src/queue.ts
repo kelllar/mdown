@@ -579,6 +579,8 @@ function handleApiError(item: QueueItem, code: string, context?: Record<string, 
 }
 
 async function downloadTunnel(item: QueueItem, url: string, filename: string): Promise<void> {
+  // a new file: any old reading of key and tempo belonged to the last one
+  item.music = undefined;
   item.indeterminate = true;
   item.received = 0;
   item.size = 0;
@@ -717,11 +719,27 @@ export function canAnalyzeMusic(item: QueueItem): boolean {
   return !!item.blob && item.mode !== "mute" && item.blob.size <= MUSIC_MAX_BYTES && !(item.duration > MUSIC_MAX_SECONDS);
 }
 
+/* one file at a time: each decode holds the whole file and its samples in
+   memory, and a batch of songs finishing together would hold them all at once */
+let musicTurn: Promise<unknown> = Promise.resolve();
+
 export async function analyzeMusic(item: QueueItem): Promise<void> {
   const blob = item.blob;
   if (!blob || !canAnalyzeMusic(item) || item.music?.state === "busy" || item.music?.state === "done") return;
-  item.music = { state: "busy" };
+  const mine: MusicInfo = { state: "busy" };
+  item.music = mine;
   bump();
+  // removed, or downloaded again, while it waited: that reading is not wanted
+  const stale = () => item.music !== mine || !getItem(item.id);
+  const turn = musicTurn.then((): Promise<MusicInfo> | MusicInfo => (stale() ? { state: "none" } : readMusic(blob)));
+  musicTurn = turn.catch(() => {});
+  const info = await turn.catch((): MusicInfo => ({ state: "none" }));
+  if (stale()) return;
+  item.music = info;
+  bump();
+}
+
+async function readMusic(blob: Blob): Promise<MusicInfo> {
   let info: MusicInfo = { state: "none" };
   try {
     const { analyzeBlob } = await import("./music/analyze");
@@ -745,8 +763,7 @@ export async function analyzeMusic(item: QueueItem): Promise<void> {
   } catch {
     info = { state: "none" };
   }
-  item.music = info;
-  bump();
+  return info;
 }
 
 async function afterReady(item: QueueItem, blob: Blob | null): Promise<void> {

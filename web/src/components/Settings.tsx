@@ -179,13 +179,14 @@ function AdvancedPane() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [armed, setArmed] = useState(false);
   const settings = useStore(settingsStore);
-  const { items } = useStore(queueStore);
+  // the newest link only: a progress tick must not redraw the pane
+  const lastUrl = useStore(queueStore, (q) => q.items[q.items.length - 1]?.url);
   useEffect(() => {
     if (!armed) return;
     const t = setTimeout(() => setArmed(false), 3000);
     return () => clearTimeout(t);
   }, [armed]);
-  const sample = items.length ? items[items.length - 1]!.url : "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+  const sample = lastUrl || "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
   const preview = JSON.stringify(buildBody(sample, effectiveMode(sample, settings.downloadMode)), null, 2);
   const bookmarklet = "javascript:(()=>{location.href='" + location.origin + location.pathname.replace(/(index|donate)\.html$/, "") +
     "?url='+encodeURIComponent(location.href)})()";

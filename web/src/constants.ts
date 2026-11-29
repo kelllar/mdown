@@ -171,3 +171,6 @@ export const isPhone = (): boolean => typeof matchMedia === "function" && matchM
 export const LARGE_FILE_BYTES = 200 * 1024 * 1024;
 /** past this, a download is a decision, not a surprise */
 export const XL_BYTES = 250 * 1024 * 1024;
+
+/** the request board is off unless the address asks for it (?board=1) */
+export const BOARD_ENABLED = typeof location !== "undefined" && /[?&]board=(?!0)/.test(location.search);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { apiEndpoint, authHeaders, formatUptime, readHealth } from "../api";
 import { isPhone } from "../constants";
-import { queueStore, queueSummary } from "../queue";
+import { queueStore, type QueueItem } from "../queue";
 import { instanceStore, setPanel, togglePanel, uiStore, useStore, type Panel } from "../store";
 import { navigate, onNav } from "../routing";
 import { BrandMark, IconBack, IconDownloads, IconGear, IconHelp, IconPlus } from "../icons";
@@ -51,6 +51,17 @@ function useClosing(open: boolean, ms: number): { mounted: boolean; closing: boo
     return () => clearTimeout(t);
   }, [open, ms]);
   return { mounted: open || mounted, closing: !open && mounted };
+}
+
+/** rows in flight, and whether the badge shows at all */
+function queueCounts(items: QueueItem[]): { active: number; shown: boolean } {
+  let active = 0;
+  let finished = 0;
+  for (const i of items) {
+    if (i.status === "queued" || i.status === "working" || i.status === "downloading") active++;
+    else if (i.status === "done" || i.status === "error" || i.status === "cancelled") finished++;
+  }
+  return { active, shown: active > 0 || finished > 0 };
 }
 
 const shown = (el: HTMLElement | null | undefined): el is HTMLElement => !!el && el.isConnected && el.getClientRects().length > 0;
@@ -341,16 +352,17 @@ function Dock() {
   const open = usePanelDismiss("queue", box);
   const { mounted, closing } = useClosing(open, 120);
   usePlaceUnder(open, panel, button);
-  const { items } = useStore(queueStore);
-  const { activeCount, finished } = queueSummary(items);
-  const show = activeCount > 0 || finished > 0;
+  // the badge and the row count only: a progress tick changes neither
+  const activeCount = useStore(queueStore, (q) => queueCounts(q.items).active);
+  const show = useStore(queueStore, (q) => queueCounts(q.items).shown);
+  const length = useStore(queueStore, (q) => q.items.length);
 
   // a new job opens the list on a desktop; on a phone the mini dock says it
-  const count = useRef(items.length);
+  const count = useRef(length);
   useEffect(() => {
-    if (items.length > count.current && !isPhone() && uiStore.get().panel === "none") setPanel("queue");
-    count.current = items.length;
-  }, [items.length]);
+    if (length > count.current && !isPhone() && uiStore.get().panel === "none") setPanel("queue");
+    count.current = length;
+  }, [length]);
 
   return (
     <div className={cx("dock", open && "is-open")} id="queue-dock" ref={box}>
@@ -414,8 +426,8 @@ export function Header() {
 
 export function MobileBar() {
   const ui = useStore(uiStore);
-  const { items } = useStore(queueStore);
-  const { activeCount, finished } = queueSummary(items);
+  const activeCount = useStore(queueStore, (q) => queueCounts(q.items).active);
+  const show = useStore(queueStore, (q) => queueCounts(q.items).shown);
   const bar = useRef<HTMLElement>(null);
   const [glide, setGlide] = useState<{ x: number; y: number; w: number; h: number; instant: boolean } | null>(null);
 
@@ -447,7 +459,7 @@ export function MobileBar() {
           if (ui.view !== "download") return navigate("download");
           uiStore.set((s) => ({ ...s, ...closeAll, panel: s.panel === "queue" ? "none" : "queue" }));
         }}>
-        <span className="mbar-badge" hidden={!(activeCount > 0 || finished > 0)}>{activeCount > 0 ? activeCount : "•"}</span>
+        <span className="mbar-badge" hidden={!show}>{activeCount > 0 ? activeCount : "•"}</span>
         <IconDownloads />
         <span>downloads</span>
       </button>

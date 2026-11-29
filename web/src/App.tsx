@@ -183,11 +183,12 @@ export function App() {
     document.addEventListener("keydown", onKey);
     if (location.hash === "#help") uiStore.set((s) => ({ ...s, helpOpen: true }));
     // warm the tool code while idle once someone points at a tool
-    const warm = (e: Event) => (e.target as Element).closest?.(".tool-card, [data-tab='remux']") && void loadTools();
+    const warm = (e: Event) => (e.target as Element).closest?.(".tool-card, [data-tab='remux']") && void loadTools().catch(() => {});
     document.addEventListener("pointerover", warm, { passive: true });
     document.addEventListener("touchstart", warm, { passive: true });
     return () => {
       unsub();
+      clearTimeout(t);
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerover", warm);
       document.removeEventListener("touchstart", warm);

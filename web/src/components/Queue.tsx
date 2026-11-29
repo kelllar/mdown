@@ -141,7 +141,7 @@ function Btn({ label, onClick, children, className }: { label: string; onClick: 
   );
 }
 
-const Row = memo(function Row({ item }: { item: QueueItem; v: number }) {
+const Row = memo(function Row({ item }: { item: QueueItem; sig: string }) {
   const progress = progressOf(item);
   const pct = progress ?? 0;
   const pctText = progress == null ? "" : Math.min(100, Math.floor(progress)) + "%";
@@ -241,14 +241,28 @@ const Row = memo(function Row({ item }: { item: QueueItem; v: number }) {
       </div>
     </div>
   );
-}, (a, b) => a.item === b.item && a.v === b.v);
+}, (a, b) => a.item === b.item && a.sig === b.sig);
+
+/** what a row shows, as one string: a row in flight changes every tick (its
+ *  bar, its clock), a finished one only when something on it does, so a long
+ *  list of finished rows is not drawn again for every byte of the one running */
+function rowSig(item: QueueItem, v: number): string {
+  if (item.status === "queued" || item.status === "working" || item.status === "downloading") return "live " + v;
+  const m = item.music;
+  return [
+    item.status, item.detail, item.error, item.filename, item.previewTitle, item.thumb, item.size, item.sourceUrl,
+    item.blob ? 1 : 0, item.alt?.url, item.altSearch, item.service, item.mode, item.host, item.duration,
+    item.estimate?.bytes, item.estimate?.exact ? 1 : 0, reportable(item) ? 1 : 0,
+    m?.state, m?.key, m?.camelot, m?.bpm, m?.alt,
+  ].join("\u0001");
+}
 
 export function QueueList() {
   const { items, v } = useStore(queueStore);
   return (
     <>
       <div className="queue-list" id="queue-list">
-        {items.map((item) => <Row key={item.id} item={item} v={v} />)}
+        {items.map((item) => <Row key={item.id} item={item} sig={rowSig(item, v)} />)}
       </div>
       <p className="empty" id="empty-state" hidden={items.length > 0}>Nothing here yet.</p>
     </>
@@ -268,7 +282,11 @@ export function QueuePanelHead() {
       </span>
       <span className="section-actions">
         <span className="qstats" id="queue-stats">{stats}</span>
-        <button type="button" className="ghost-btn small" id="clear-finished" hidden={!canClear} onClick={() => { clearFinished(); document.querySelector<HTMLElement>("#queue-panel .dock-close, #queue-panel button:not([hidden])")?.focus(); }} title="clear finished downloads">clear</button>
+        <button type="button" className="ghost-btn small" id="clear-finished" hidden={!canClear} onClick={() => {
+          clearFinished();
+          // this button hides with the rows it cleared: focus stays in the panel
+          document.getElementById("queue-close")?.focus();
+        }} title="clear finished downloads">clear</button>
         <button type="button" className="icon-btn" id="queue-close" aria-label="close downloads" title="close" onClick={() => setPanel("none")}>
           <IconClose />
         </button>
@@ -319,7 +337,8 @@ export function MiniDock({ hidden }: { hidden: boolean }) {
     setPanel("queue");
   };
   return (
-    <button type="button" className="mini-dock" id="mini-dock" aria-label="open downloads" data-state={live ? "live" : "ready"}
+    <button type="button" className="mini-dock" id="mini-dock"
+      aria-label={live ? "open downloads" : readyCount > 1 ? "save all " + readyCount + " files" : "save " + title} data-state={live ? "live" : "ready"}
       data-live={live && progress != null ? "true" : "false"} onClick={onClick}>
       <span className="mini-icon" aria-hidden="true">
         <svg className="mini-live" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v10" /><path d="m7.5 9.5 4.5 4.5 4.5-4.5" /><path d="M5 19h14" /></svg>

@@ -528,7 +528,7 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
   .mbar-badge { top: 4px; right: 6px; }
 
   /* what sat on top of the 70px bar now sits on top of the 47px one */
-  .sheet, .tab-frame, .dock-panel, .mini-dock { bottom: calc(47px + env(safe-area-inset-bottom, 0px)); }
+  .sheet, .dock-panel, .mini-dock { bottom: calc(47px + env(safe-area-inset-bottom, 0px)); }
   body { padding-bottom: calc(47px + env(safe-area-inset-bottom, 0px)); }
   .tn { bottom: calc(92px + env(safe-area-inset-bottom)); }
 }
