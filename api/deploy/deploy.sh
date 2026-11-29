@@ -29,7 +29,9 @@ build_and_copy() {
   echo "==> building linux/$ARCH"
   (cd "$HERE" && CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" "$GO" build -trimpath -ldflags "-s -w" -o "$HERE/dist/mdown-api" ./cmd/mdown-api)
   echo "==> copying"
-  "${SSH[@]}" 'install -d -m 0755 /opt/mdown/bin'
+  # a copy of an earlier .new still running would block the upload
+  # ("dest open: Failure"): stop it and remove the file first
+  "${SSH[@]}" "install -d -m 0755 /opt/mdown/bin && { pkill -f '^/opt/mdown/bin/mdown-api.new' || true; } && rm -f /opt/mdown/bin/mdown-api.new"
   scp -i "$SSH_KEY" -q "$HERE/dist/mdown-api" "root@$IP:/opt/mdown/bin/mdown-api.new"
   scp -i "$SSH_KEY" -q "$HERE/deploy/mdown-api.service" "root@$IP:/opt/mdown/bin/mdown-api-go.service"
   # only make it executable: the binary reads no flags, so running it (even
