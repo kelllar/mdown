@@ -278,6 +278,11 @@ func (e *Engine) ytdlpBase() []string {
 	if e.cfg.YtdlpExtraArgs != "" {
 		argv = append(argv, shellSplit(e.cfg.YtdlpExtraArgs)...)
 	}
+	// after the extra args on purpose: the last --proxy wins, so config cannot
+	// switch the SSRF guard off. yt-dlp hands it on to the ffmpeg it spawns.
+	if p := egressProxyURL(e.cfg); p != "" {
+		argv = append(argv, "--proxy", p)
+	}
 	return argv
 }
 
@@ -681,10 +686,11 @@ func (e *Engine) ThumbDataURL(ctx context.Context, link string) string {
 		return "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(data)
 	}
 	argv := []string{e.cfg.FFmpegBin, "-nostdin", "-loglevel", "error", "-y",
-		"-protocol_whitelist", "http,https,tls,tcp",
-		"-rw_timeout", "8000000", "-i", link,
+		"-protocol_whitelist", "http,https,tls,tcp,httpproxy"}
+	argv = append(argv, ffmpegProxyArgs(e.cfg)...)
+	argv = append(argv, "-rw_timeout", "8000000", "-i", link,
 		"-frames:v", "1", "-vf", "scale=160:-2:flags=lanczos",
-		"-f", "mjpeg", "-q:v", "6", "pipe:1"}
+		"-f", "mjpeg", "-q:v", "6", "pipe:1")
 	code, data, _, err := run(ctx, argv, 10*time.Second, nil, 2*MB)
 	if err != nil || code != 0 || len(data) < 400 || len(data) > 400000 || data[0] != 0xff || data[1] != 0xd8 {
 		return ""

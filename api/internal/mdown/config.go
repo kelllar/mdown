@@ -75,6 +75,11 @@ type Config struct {
 	// StreamParallel is how many of those requests run ahead of the reader.
 	StreamParallel int
 
+	// EgressProxy routes every yt-dlp and ffmpeg fetch through the loopback
+	// proxy in egress.go, which refuses non-public addresses. Off is for local
+	// development only.
+	EgressProxy bool
+
 	YtdlpBin   string
 	FFmpegBin  string
 	FFprobeBin string
@@ -121,6 +126,7 @@ func Defaults() Config {
 		Streaming:       true,
 		StreamChunk:     4 * MB,
 		StreamParallel:  4,
+		EgressProxy:     true,
 		YtdlpBin:        "yt-dlp",
 		FFmpegBin:       "ffmpeg",
 		FFprobeBin:      "ffprobe",
@@ -232,6 +238,7 @@ func ConfigFromEnv(get func(string) string) (Config, error) {
 	c.Streaming = r.flag("MDOWN_STREAMING", true)
 	c.StreamChunk = int64(r.num("MDOWN_STREAM_CHUNK_MB", 4, 1, 64)) * MB
 	c.StreamParallel = r.num("MDOWN_STREAM_PARALLEL", c.StreamParallel, 1, 16)
+	c.EgressProxy = r.flag("MDOWN_EGRESS_PROXY", true)
 	c.YtdlpBin = r.str("MDOWN_YTDLP", c.YtdlpBin)
 	c.FFmpegBin = r.str("MDOWN_FFMPEG", c.FFmpegBin)
 	c.FFprobeBin = r.str("MDOWN_FFPROBE", c.FFprobeBin)
