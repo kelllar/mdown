@@ -9,6 +9,8 @@ import { join, resolve } from "node:path";
 const WEB = import.meta.dir;
 const ROOT = resolve(WEB, "..");
 const DIST = join(WEB, "dist");
+const DONATE_TITLE = "Support mdown.cc · tip jar";
+const DONATE_DESC = "Leave a tip to keep mdown.cc free, ad-free and account-free. One-off, any amount, no sign-up.";
 
 async function build(): Promise<void> {
   const started = performance.now();
@@ -75,8 +77,16 @@ async function build(): Promise<void> {
   writeFileSync(
     join(DIST, "donate.html"),
     tidyHtml(shell())
-      .replace(/<title>[^<]*<\/title>/, "<title>Support mdown.cc · tip jar</title>")
-      .replace(/<link rel="canonical" href="[^"]*">/, '<link rel="canonical" href="https://mdown.cc/donate">'),
+      .replace(/<title>[^<]*<\/title>/, `<title>${DONATE_TITLE}</title>`)
+      .replace(/<link rel="canonical" href="[^"]*">/, '<link rel="canonical" href="https://mdown.cc/donate">')
+      .replace(/<meta property="og:url" content="[^"]*">/, '<meta property="og:url" content="https://mdown.cc/donate">')
+      .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${DONATE_TITLE}">`)
+      .replace(/<meta name="twitter:title" content="[^"]*">/, `<meta name="twitter:title" content="${DONATE_TITLE}">`)
+      .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${DONATE_DESC}">`)
+      .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${DONATE_DESC}">`)
+      .replace(/<meta name="twitter:description" content="[^"]*">/, `<meta name="twitter:description" content="${DONATE_DESC}">`)
+      // the homepage FAQ belongs to the homepage only
+      .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>\n?/, ""),
   );
 
   // static pages and the files they use
@@ -96,7 +106,7 @@ async function build(): Promise<void> {
   });
   if (!extra.success) throw new Error("static asset build failed");
   for (const asset of ["favicon.svg", "apple-touch-icon.png", "icon-180.png", "icon-192.png",
-    "icon-512.png", "og-card.png", "api-policy.pdf", "stripe-icon.png", "stripe-icon-m.png", "stripe-icon-alt.png", "vendor", "fonts"]) {
+    "icon-512.png", "og-card.png", "api-policy.pdf", "vendor", "fonts"]) {
     const from = join(ROOT, "assets", asset);
     if (existsSync(from)) cpSync(from, join(DIST, "assets", asset), { recursive: true });
   }

@@ -25,6 +25,8 @@ export const IconRemux = line(<><path d="M4 9h11" /><path d="m7 6-3 3 3 3" /><pa
 export const IconSubs = line(<><path d="M4 5.5h16v11H9l-4 3.5v-3.5H4z" /><path d="M8 10h8M8 13.5h5" /></>);
 export const IconSliders = line(<><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.2" /><circle cx="9" cy="17" r="2.2" /></>);
 export const IconMoon = line(<path d="M20.2 15.1A8.9 8.9 0 1 1 9.4 4.3a7 7 0 0 0 10.8 10.8Z" />);
+/** "auto": a small A in a circle */
+export const IconAuto = line(<><circle cx="12" cy="12" r="8.6" /><path d="m8.6 16.2 3.4-8.4 3.4 8.4" /><path d="M9.8 13.4h4.4" /></>);
 export const IconNote = line(<><path d="M9 18V6.5l9-2V16" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="15.5" cy="16" r="2.5" /></>);
 export const IconLink = line(<><path d="M10 13.5a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 1 0-5.7-5.7L11.4 6.4" /><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 1 0 5.7 5.7l1.3-1.3" /></>);
 export const IconPaste = line(<><path d="M9 4.5H7.5a2 2 0 0 0-2 2v12.5a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V6.5a2 2 0 0 0-2-2H15" /><rect x="9" y="3" width="6" height="3.5" rx="1.2" /></>);

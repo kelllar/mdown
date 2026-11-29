@@ -6,7 +6,7 @@ import {
   composerStore, historyStore, instanceStore, settingsStore, toast, uiStore, useStore,
 } from "../store";
 import { onNav } from "../routing";
-import { BrandMark, playMark, IconCheck, IconClose, IconGet, IconMoon, IconNote, IconPaste, IconRemux, IconSliders, IconSubs, IconVideo } from "../icons";
+import { BrandMark, playMark, IconCheck, IconClose, IconGet, IconAuto, IconNote, IconPaste, IconRemux, IconSliders, IconSubs, IconVideo } from "../icons";
 import { Mark, useMark } from "./Queue";
 import { loadMarks } from "../service-marks";
 import { clockTime, copyText, cx, detectService, formatBytes, hostOf, IS_TOUCH, parseUrls } from "../util";
@@ -58,7 +58,7 @@ function Modes() {
     settingsStore.set((s) => ({ ...s, downloadMode: m }));
   };
   const items: { m: "auto" | "audio" | "video"; title: string; icon: React.ReactNode }[] = [
-    { m: "auto", title: "pick what suits the link", icon: <IconMoon /> },
+    { m: "auto", title: "pick what suits the link", icon: <IconAuto /> },
     { m: "audio", title: "audio only", icon: <IconNote /> },
     { m: "video", title: "video with sound", icon: <IconVideo /> },
   ];
