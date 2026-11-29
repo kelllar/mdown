@@ -554,7 +554,10 @@ func (st *streamer) ffmpegOnce(ctx context.Context, p *Plan, args []string, inpu
 		if hdr.Len() > 0 {
 			argv = append(argv, "-headers", hdr.String())
 		}
-		argv = append(argv, "-protocol_whitelist", "https,http,tls,tcp,crypto,hls",
+		// segments and key URIs go through the egress proxy; the loopback feed
+		// inputs above stay off it, since the proxy refuses loopback by design
+		argv = append(argv, ffmpegProxyArgs(st.cfg)...)
+		argv = append(argv, "-protocol_whitelist", "https,http,tls,tcp,crypto,hls,httpproxy",
 			"-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "4",
 			"-rw_timeout", "20000000", "-i", in.URL)
 	}
