@@ -71,8 +71,13 @@ export function TipPop({ anchor }: { anchor: React.RefObject<HTMLElement | null>
       }
       const r = button.getBoundingClientRect();
       const w = node.getBoundingClientRect().width;
+      // the right edge lines up with the header's content edge (the topbar's own right padding)
+      const bar = button.closest(".topbar");
+      const edge = bar
+        ? bar.getBoundingClientRect().right - (parseFloat(getComputedStyle(bar).paddingRight) || 0)
+        : r.right;
       node.style.top = Math.round(r.bottom + 8) + "px";
-      node.style.left = Math.round(Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8)) + "px";
+      node.style.left = Math.round(Math.min(Math.max(8, edge - w), innerWidth - w - 8)) + "px";
     };
     place();
     addEventListener("resize", place);

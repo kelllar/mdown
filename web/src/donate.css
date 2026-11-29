@@ -83,7 +83,7 @@
 }
 .tj-tab {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 36px; padding: 0 8px; border: 0; border-radius: var(--r-sm);
+  min-height: var(--h); padding: 0 8px; border: 0; border-radius: var(--r-sm);
   background: transparent; color: var(--text-3); font: inherit; font-size: var(--fs-2); cursor: pointer;
   transition: color var(--speed) var(--ease), background var(--speed) var(--ease);
 }
@@ -104,7 +104,7 @@ a.tj-addr-value { text-decoration: none; }
 .tj-note { font-size: var(--fs-1); color: var(--text-3); }
 .tj-copy, .tj-chip {
   display: inline-flex; align-items: center; gap: 8px;
-  min-height: 36px; padding: 0 12px; border: 1px solid var(--stroke); border-radius: var(--r-full);
+  min-height: var(--h); padding: 0 12px; border: 1px solid var(--stroke); border-radius: var(--r-sm);
   background: var(--surface); color: var(--text-2); font: inherit; font-size: var(--fs-2); text-decoration: none; cursor: pointer;
   transition: color var(--speed) var(--ease), border-color var(--speed) var(--ease), background var(--speed) var(--ease);
 }
