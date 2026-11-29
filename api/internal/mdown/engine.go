@@ -573,15 +573,15 @@ func EstimateSize(info *Info, mode string, height int, audioFormat string, bitra
 	if mode == "audio" {
 		switch audioFormat {
 		case "wav":
-			return Estimate{int64(176400 * d), nil, true}
+			return Estimate{int64(176400 * d), nil, false}
 		case "mp3", "ogg", "opus":
-			return Estimate{int64(float64(bitrate) * 125 * d), nil, true}
+			return Estimate{int64(float64(bitrate) * 125 * d), nil, false}
 		}
 		pick, ok := bestAudio(info.Formats)
 		if !ok {
 			return Estimate{0, nil, false}
 		}
-		return Estimate{int64(sizeOf(pick, d)), nil, pick.Filesize > 0}
+		return Estimate{int64(sizeOf(pick, d)), nil, pick.Filesize > 0 && isHTTP(pick)}
 	}
 	var pool []Format
 	for _, f := range info.Formats {
@@ -626,7 +626,7 @@ func EstimateSize(info *Info, mode string, height int, audioFormat string, bitra
 	}
 	if mode == "mute" {
 		p := biggest(same)
-		return Estimate{int64(sizeOf(p, d)), h, p.Filesize > 0}
+		return Estimate{int64(sizeOf(p, d)), h, p.Filesize > 0 && videoOnly(p) && isHTTP(p)}
 	}
 	var progressive []Format
 	for _, f := range same {
@@ -636,7 +636,7 @@ func EstimateSize(info *Info, mode string, height int, audioFormat string, bitra
 	}
 	if len(progressive) > 0 {
 		p := biggest(progressive)
-		return Estimate{int64(sizeOf(p, d)), h, p.Filesize > 0}
+		return Estimate{int64(sizeOf(p, d)), h, p.Filesize > 0 && isHTTP(p)}
 	}
 	video := sizeOf(biggest(same), d)
 	audio := 0.0
@@ -647,7 +647,8 @@ func EstimateSize(info *Info, mode string, height int, audioFormat string, bitra
 			}
 		}
 	}
-	return Estimate{int64(video + audio), h, video > 0 && audio > 0}
+	// a merge writes a new container, so its size is never byte exact
+	return Estimate{int64(video + audio), h, false}
 }
 
 func bestAudio(list []Format) (Format, bool) {
@@ -700,7 +701,9 @@ func (e *Engine) ThumbDataURL(ctx context.Context, link string) string {
 	argv := []string{e.cfg.FFmpegBin, "-nostdin", "-loglevel", "error", "-y",
 		"-protocol_whitelist", "http,https,tls,tcp,httpproxy"}
 	argv = append(argv, ffmpegProxyArgs(e.cfg)...)
-	argv = append(argv, "-rw_timeout", "8000000", "-i", link,
+	// image2pipe sniffs the bytes (jpeg, png, webp): the default reader picks
+	// image2 from a ".jpg" URL and then fails on SoundCloud's artwork
+	argv = append(argv, "-rw_timeout", "8000000", "-f", "image2pipe", "-i", link,
 		"-frames:v", "1", "-vf", "scale=160:-2:flags=lanczos",
 		"-f", "mjpeg", "-q:v", "6", "pipe:1")
 	code, data, _, err := run(ctx, argv, 10*time.Second, nil, 2*MB)

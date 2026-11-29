@@ -799,7 +799,9 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) error {
 	}
 	if t.Plan != nil {
 		payload["streamed"] = true
-		payload["exact"] = t.Plan.Exact || t.Plan.Kind == "proxy"
+		// only a relay sends the source's own bytes; ffmpeg output differs
+		// from the sum of its inputs by the container's overhead
+		payload["exact"] = t.Plan.Kind == "proxy" && t.Plan.Exact
 	}
 	s.sendJSON(w, r, 200, payload, headers)
 	return nil
