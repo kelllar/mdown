@@ -54,14 +54,12 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
    (last in the file on purpose: it wins over the older rules)
    ============================================================ */
 .sources-panel {
-  width: min(460px, calc(100vw - 32px));
   padding: 0;
   border: 1px solid var(--stroke-2);
   border-radius: var(--r-lg);
   background: var(--bg-elev);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 24px 60px -24px rgba(0, 0, 0, 0.8);
   -webkit-backdrop-filter: none; backdrop-filter: none;
-  overflow: hidden auto;
 }
 [data-theme="light"] .sources-panel {
   background: var(--bg-elev);
@@ -71,7 +69,7 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 .sources-panel .sources { display: grid; }
 .sources-panel .sources-head {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
-  margin: 0; padding: 14px 16px 12px;
+  margin: 0;
   border-bottom: 1px solid var(--stroke);
 }
 .sources-panel .sources-title {
@@ -80,14 +78,12 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 .sources-panel .sources-head .sources-count { font-size: var(--fs-1); color: var(--text-3); }
 
 .sources-panel .source-chips {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px;
-  padding: 8px;
+  display: grid;
 }
 .sources-panel .source-chip {
-  display: flex; align-items: center; justify-content: flex-start; gap: 10px;
-  min-height: 40px; padding: 0 10px;
-  border: 0; border-radius: var(--r-sm); background: transparent;
-  font-family: var(--mono); font-size: var(--fs-2); line-height: 1; color: var(--text-2);
+  display: flex; align-items: center; justify-content: flex-start;
+  border: 0; background: transparent;
+  font-family: var(--mono); line-height: 1; color: var(--text-2);
   text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   translate: none;
   transition: background 120ms var(--ease), color 120ms var(--ease);
@@ -99,28 +95,25 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 [data-theme="light"] .sources-panel .source-chip:hover { background: var(--surface-2); color: var(--text); }
 .sources-panel .source-mark {
   display: grid; place-items: center; flex: none;
-  width: 22px; height: 22px; border-radius: var(--r-sm);
   background: var(--surface-2); color: var(--text);
 }
 [data-theme="light"] .sources-panel .source-mark { background: var(--surface-2); color: var(--text); }
-.sources-panel .source-mark svg { width: 13px; height: 13px; display: block; }
+.sources-panel .source-mark svg { display: block; }
 .sources-panel .source-name { overflow: hidden; text-overflow: ellipsis; }
 
 .sources-panel .sources-note {
-  margin: 0; padding: 4px 16px 12px; font-size: var(--fs-1); line-height: 1.5; color: var(--text-3);
+  margin: 0; font-size: var(--fs-1); line-height: 1.5; color: var(--text-3);
 }
 .sources-panel .sources-more {
   display: flex; align-items: center; justify-content: space-between;
-  margin: 0; padding: 12px 16px;
+  margin: 0;
   border-top: 1px solid var(--stroke);
-  font-family: var(--mono); font-size: var(--fs-2); color: var(--text-2); text-decoration: none;
+  font-family: var(--mono); text-decoration: none;
 }
 .sources-panel .sources-more:hover { color: var(--text); background: var(--surface); }
 
 @media (max-width: 720px), (hover: none) and (max-height: 520px) {
-  .sources-panel { left: 8px; right: 8px; width: auto; padding: 0; border-radius: var(--r-lg); }
-  .sources-panel .source-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 6px; }
-  .sources-panel .source-chip { min-height: 44px; font-size: var(--fs-3); }
+  .sources-panel { padding: 0; border-radius: var(--r-lg); }
 }
 @media (max-width: 340px) {
   .sources-panel .source-chip { gap: 8px; padding: 0 8px; font-size: var(--fs-2); }
@@ -135,7 +128,7 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 .topbar .instance-pill .dot { width: 8px; height: 8px; }
 
 /* the "all sources" row is a footnote, not a second header */
-.sources-panel .sources-more { padding: 8px 16px; font-size: var(--fs-1); color: var(--text-3); }
+.sources-panel .sources-more { font-size: var(--fs-1); color: var(--text-3); }
 .sources-panel .sources-more-go { transform: scale(0.85); }
 
 /* ============================================================
@@ -199,7 +192,6 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 }
 
 /* coins: one size in the tabs */
-.tj-coin, .tj-coin svg { width: 16px; height: 16px; }
 .topbar .icon-btn.labeled svg { width: 15px; height: 15px; }
 
 /* the paste/download button changes colour in place. app.css faded the whole
@@ -319,7 +311,6 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
    ============================================================ */
 @media (max-width: 720px), (hover: none) and (max-height: 520px) {
   /* the three tools are a row of compact chips, not three tall boxes */
-  .tool-strip { gap: 6px; margin-top: 12px; }
   .tool-card {
     flex-direction: row; justify-content: center; align-items: center; gap: 6px;
     min-height: 40px; padding: 0 8px; border-radius: var(--r-md);
@@ -327,7 +318,6 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
   .tool-card::after { display: none; }
   .tool-card-icon { width: 22px; height: 22px; border: 0; background: none; }
   .tool-card-icon svg { width: 15px; height: 15px; }
-  .tool-card-body b { font-size: var(--fs-2); }
 
   /* less empty space above the logo: the block sits a little above centre */
   #download-view { padding-top: clamp(64px, calc(40svh - 190px), 220px); }
@@ -352,7 +342,7 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 .q-actions button { font-family: inherit; }
 /* the smallest phones: the plus shrinks with the buttons beside it */
 @media (max-width: 360px) {
-  .topbar .sources-toggle { width: 36px; height: 36px; }
+  .topbar .sources-toggle { height: 36px; }
 }
 
 /* the downloads header stays one line on a phone */
@@ -436,7 +426,6 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
   .sources-panel .source-tag { display: none; }
 }
 @media (max-width: 360px) {
-  .sources-panel .source-chip { gap: 5px; padding: 0 5px; font-size: var(--fs-1); }
   .sources-panel .source-mark { width: 17px; height: 17px; }
 }
 /* a phone on its side: wider and shorter, so more columns, and a short screen

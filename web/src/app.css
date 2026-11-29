@@ -371,10 +371,6 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.9em; }
 }
 .hp-link:hover { color: var(--text); }
 
-@media (max-width: 720px), (hover: none) and (max-height: 520px) {
-  .health-pop { width: min(280px, calc(100vw - 16px)); }
-}
-
 
 .icon-btn {
   display: inline-grid; place-items: center;
@@ -411,12 +407,6 @@ button, a, .mode, .mbar-item, .source-chip, .sheet-nav-item, .tool-card {
    next to it, so its glyph is a step smaller */
 .icon-btn.labeled svg { width: 14px; height: 14px; }
 #open-settings svg { width: 13px; height: 13px; }
-.topbar-link {
-  padding: 0 4px; color: var(--text-3);
-  font-family: var(--mono); font-size: var(--fs-2);
-  transition: color var(--speed);
-}
-.topbar-link:hover { color: var(--text); }
 
 /* ---------- layout ---------- */
 .wrap {
@@ -441,10 +431,10 @@ button, a, .mode, .mbar-item, .source-chip, .sheet-nav-item, .tool-card {
 }
 
 
-.composer-main { display: flex; align-items: flex-start; gap: 8px; padding: 11px 11px 10px 11px; }
+.composer-main { display: flex; gap: 8px; }
 .service-badge {
   flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  height: 30px; min-width: 30px; margin-top: 3px; padding: 0 8px;
+  height: 30px; min-width: 30px; padding: 0 8px;
   border-radius: var(--r-sm); border: 1px solid var(--stroke);
   color: var(--text-3);
   transition: color var(--speed), border-color var(--speed);
@@ -477,15 +467,11 @@ button, a, .mode, .mbar-item, .source-chip, .sheet-nav-item, .tool-card {
    a 9px radius, and a hairline shadow so it sits on the card instead of
    being a white rectangle printed on it. */
 #paste-btn {
-  width: 106px; height: 34px; padding: 0 12px;
-  justify-content: center; gap: 8px;
-  border-radius: 9px;
   font-weight: 500; letter-spacing: 0.01em;
   transition: color 160ms var(--ease), background 160ms var(--ease),
               border-color 160ms var(--ease), box-shadow 160ms var(--ease),
               transform 120ms var(--ease);
 }
-#paste-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 #paste-btn .pb-label { white-space: nowrap; }
 .pb-icons { position: relative; width: 14px; height: 14px; flex: none; }
 .pb-icons svg {
@@ -499,15 +485,12 @@ button, a, .mode, .mbar-item, .source-chip, .sheet-nav-item, .tool-card {
 .pb-label.is-out { opacity: 0; transform: translateY(3px); }
 #paste-btn[data-state="get"] {
   color: var(--accent-ink); background: var(--btn); border-color: var(--btn-line);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.10);
-  animation: arrow-in 260ms var(--ease-out);
 }
 #paste-btn[data-state="get"]:hover {
   background: var(--btn-hover); color: var(--accent-ink);
   box-shadow: 0 3px 10px -2px rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.10);
 }
 #paste-btn[data-state="get"]:active {
-  transform: translateY(0.5px);
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.4), inset 0 -1px 0 rgba(0, 0, 0, 0.10);
 }
 [data-theme="light"] #paste-btn[data-state="get"] {
@@ -546,9 +529,7 @@ a.ghost-btn { text-decoration: none; }
 .ghost-btn.danger { color: var(--err); border-color: color-mix(in srgb, var(--err) 28%, transparent); }
 
 .composer-foot {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 8px 11px; flex-wrap: wrap;
-  border-top: 1px solid var(--stroke);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
 }
 .modes { position: relative; display: inline-flex; gap: 2px; padding: 0; border-radius: var(--r-sm); }
 /* the selection is one object that moves, not three that blink */
@@ -574,16 +555,11 @@ a.ghost-btn { text-decoration: none; }
 .mode { position: relative; z-index: 1; background: transparent; }
 .mode[aria-checked="true"] { background: transparent; color: var(--text); }
 .mode-group { display: flex; align-items: center; gap: 6px; }
-.format-note {
-  color: var(--text-3); font-family: var(--mono); font-size: var(--fs-2);
-  white-space: nowrap; letter-spacing: 0.01em;
-}
+.format-note { font-family: var(--mono); white-space: nowrap; }
 .format-note:empty { display: none; }
-.icon-btn.tune { width: var(--h); height: var(--h); border-radius: var(--r-md); color: var(--text-3); border-color: transparent; }
 /* last in its row, so its right edge is the paste button's right edge */
 #tune-mode { order: 1; }
 .icon-btn.tune svg { width: 13px; height: 13px; }
-.icon-btn.tune:hover { color: var(--text); }
 
 .hint[data-action] {
   color: var(--accent); cursor: pointer;
@@ -603,7 +579,7 @@ a.ghost-btn { text-decoration: none; }
   68% { transform: translateX(-1px); }
 }
 
-.composer-cta { display: flex; align-items: center; gap: 10px; }
+.composer-cta { display: flex; align-items: center; }
 .hint {
   color: var(--hint-ink); font-family: var(--mono); font-size: var(--fs-3);
   line-height: 1.45; max-width: 320px; text-align: right;
@@ -614,15 +590,12 @@ a.ghost-btn { text-decoration: none; }
 /* 0fr → 1fr is a height transition that costs no layout thrash: the row is
    the only thing that changes, and the composer above it never moves. */
 .composer-note {
-  display: block; text-align: center;
+  display: block;
   width: fit-content; max-width: calc(100vw - 32px);
   /* the same gap above and below: the chip sits between two blocks with equal
      air on each side */
-  margin: 16px auto 0; padding: 5px 12px;
-  border: 1px solid var(--stroke); border-radius: 8px;
-  background: var(--surface);
-  text-align: center;
-  color: var(--hint-ink); font-family: var(--mono); font-size: var(--fs-3); line-height: 1.45;
+  margin: 16px auto 0; border-radius: 8px;
+  text-align: center; line-height: 1.45;
 }
 /* the confirmation lives in the same cell as the hint, so swapping one for the
    other cannot resize the control */
@@ -638,12 +611,10 @@ a.ghost-btn { text-decoration: none; }
 .composer-note .cn-done svg { width: 11px; height: 11px; flex: none; }
 .composer-note.is-copied .cn-link { visibility: hidden; }
 .composer-note.is-copied .cn-done { visibility: visible; }
-.composer-note b { color: var(--text-2); font-weight: 500; }
-.composer-note .bracket { color: var(--text-3); }
 .composer-note[hidden] { display: none; }
 /* it is a button now: reset the chrome, keep the pill, and answer a press */
 .composer-note {
-  font-family: var(--mono); font-size: var(--fs-3); font-weight: 400;
+  font-family: var(--mono); font-weight: 400;
   cursor: pointer;
   transition: color var(--speed), border-color var(--speed), background var(--speed);
 }
@@ -694,16 +665,8 @@ a.ghost-btn { text-decoration: none; }
 .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 .primary-btn[data-busy="true"] svg { opacity: 0.45; }
 
-/* On a desktop the fetch button is an arrow, not a word: 34px, no label, and
-   quiet until the field holds a link. It arms rather than appearing, so the
-   footer never shifts by a pixel. */
-@keyframes arrow-in {
-  from { opacity: 0; transform: translateY(-6px); }
-  to   { opacity: 1; transform: none; }
-}
-
 .setup-note {
-  margin: 0; padding: 10px 12px 11px;
+  margin: 0;
   border-top: 1px solid var(--stroke);
   color: var(--text-3); font-size: var(--fs-3); line-height: 1.5;
 }
@@ -714,7 +677,6 @@ a.ghost-btn { text-decoration: none; }
 }
 
 
-.queue { margin-top: clamp(24px, 4.4vw, 36px); }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 9px; }
 .section-actions { display: flex; align-items: center; gap: 10px; }
 .qstats { color: var(--text-3); font-family: var(--mono); font-size: var(--fs-1); }
@@ -808,8 +770,8 @@ a.ghost-btn { text-decoration: none; }
 }
 .dock-batch .ghost-btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .dock-batch .ghost-btn svg { width: 12px; height: 12px; flex: none; }
-.dock-head .section-actions { flex-wrap: nowrap; min-width: 0; }
-.dock-head .qstats { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dock-head .section-actions { flex-wrap: nowrap; }
+.dock-head .qstats { white-space: nowrap; }
 
 .q-actions { display: flex; align-items: center; gap: 6px; }
 .q-actions .icon-btn { width: var(--h-sm); height: var(--h-sm); border-radius: var(--r-sm); }
@@ -818,42 +780,33 @@ a.ghost-btn { text-decoration: none; }
 .q-progress { grid-column: 1 / -1; margin-top: 6px; display: none; }
 .qitem[data-status="working"] .q-progress,
 .qitem[data-status="downloading"] .q-progress {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center; gap: 10px;
+  display: grid;
+  align-items: center;
 }
 .q-progress-track {
-  position: relative; height: 5px; border-radius: 999px;
-  background: color-mix(in srgb, var(--text) 9%, transparent);
+  position: relative; border-radius: 999px;
   overflow: hidden;
 }
 .q-progress-fill {
   position: relative; height: 100%; width: 100%; border-radius: inherit;
-  background: linear-gradient(90deg,
-    color-mix(in srgb, var(--text) 55%, transparent), var(--text));
   transform: scaleX(0); transform-origin: left center;
-  transition: transform 220ms var(--ease);
   overflow: hidden;
 }
 /* no sweeping highlight: the bar fills, the numbers tick, nothing blinks */
 .q-progress-fill { background: var(--text); }
 .q-progress-pct {
-  min-width: 36px; text-align: right;
-  font-family: var(--mono); font-size: var(--fs-2);
-  font-variant-numeric: tabular-nums; color: var(--text-2);
+  text-align: right;
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
 }
 .q-progress-line {
   grid-column: 1 / -1; display: flex; align-items: baseline;
   justify-content: space-between; gap: 10px;
-  margin-top: 5px;
-  font-family: var(--mono); font-size: var(--fs-1); color: var(--text-3);
+  font-family: var(--mono); color: var(--text-3);
 }
 .q-bytes { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .q-rate { font-variant-numeric: tabular-nums; }
 
 /* size unknown: a quiet half-full bar, not a bar racing back and forth */
-.qitem[data-indeterminate="true"] .q-progress-fill {
-  transform: scaleX(0.32); opacity: 0.5;
-}
 @media (prefers-reduced-motion: reduce) {
   .mode-glider { transition: none; }
   main.wrap[data-view-panel]:not([hidden]),
@@ -876,70 +829,47 @@ a.ghost-btn { text-decoration: none; }
 }
 
 .empty {
-  display: grid; gap: 3px; justify-items: start;
-  padding: 10px 2px 0;
-  color: var(--text-3); font-size: var(--fs-3);
+  display: grid;
+  color: var(--text-3);
 }
-.empty-tip { color: var(--text-3); font-family: var(--mono); font-size: var(--fs-1); }
 
 /* ---------- tools strip ---------- */
 .tool-strip {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px; margin-top: 14px;
 }
 .tool-card {
-  display: flex; align-items: center; gap: 10px;
-  padding: 9px 11px; border-radius: var(--r-md);
-  border: 1px solid var(--stroke); background: transparent;
+  display: flex; align-items: center; border-radius: var(--r-md);
+  border: 1px solid var(--stroke);
   transition: border-color var(--speed), background var(--speed);
 }
-.tool-card:hover { border-color: var(--stroke-2); background: var(--surface); }
+.tool-card:hover { border-color: var(--stroke-2); }
 .tool-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .tool-card-icon {
   display: grid; place-items: center; flex: none;
-  width: 28px; height: 28px; border-radius: 7px;
-  border: 1px solid var(--stroke); color: var(--text-3);
+  border: 1px solid var(--stroke);
   transition: color var(--speed), border-color var(--speed);
 }
-.tool-card-icon svg { width: 15px; height: 15px; }
 .tool-card:hover .tool-card-icon { color: var(--text-2); border-color: var(--stroke-2); }
-.tool-card-body { display: grid; gap: 1px; min-width: 0; }
-.tool-card-body b { font-family: var(--mono); font-size: var(--fs-2); font-weight: 500; color: var(--text-2); }
+.tool-card-body { display: grid; min-width: 0; }
+.tool-card-body b { font-family: var(--mono); }
 .tool-card-body span {
-  font-size: var(--fs-1); color: var(--text-3);
+  color: var(--text-3);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-@media (max-width: 720px), (hover: none) and (max-height: 520px) {
-  .tool-strip { gap: 6px; }
-  .tool-card { flex-direction: column; justify-content: center; gap: 6px; padding: 9px 6px; }
-  .tool-card-body { justify-items: center; }
-  .tool-card-body span { display: none; }
 }
 
 /* ---------- recent ---------- */
 .recent-mark { display: inline-grid; place-items: center; flex: none; }
-.recent-mark svg { width: 12px; height: 12px; }
 .recent-line {
-  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px;
-  margin-top: 12px;
-  color: var(--text-3); font-family: var(--mono); font-size: var(--fs-1);
+  display: flex; align-items: center; flex-wrap: wrap;
+  color: var(--text-3); font-family: var(--mono);
 }
-.recent-label {
-  font-size: var(--fs-1);
-  color: var(--text-3);
-}
-.recent-item {
-  color: var(--text-3); font-family: var(--mono); font-size: var(--fs-1);
-  transition: color var(--speed);
- display: inline-flex; align-items: center; gap: 6px;
-}
-.recent-item:hover { color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; }
+.recent-item { font-family: var(--mono); }
+.recent-item:hover { text-underline-offset: 2px; }
 
 /* ---------- queue ---------- */
 .queue { margin-top: clamp(24px, 4.4vw, 32px); }
 
 /* ---------- services ---------- */
-.services { margin-top: clamp(22px, 4vw, 32px); }
 .services summary {
   display: inline-flex; align-items: center; gap: 7px;
   cursor: pointer; list-style: none;
@@ -953,7 +883,6 @@ a.ghost-btn { text-decoration: none; }
 .services[open] summary::before { content: "\2212"; }
 .services summary:hover { color: var(--text-2); }
 .services[open] summary { margin-bottom: 10px; }
-.services-refresh { margin-top: 10px; }
 .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 5px; }
 .chip {
   display: inline-flex; align-items: center; gap: 5px;
@@ -990,10 +919,6 @@ a.ghost-btn { text-decoration: none; }
 .board {
   margin: 34px auto 0; padding-top: 22px; max-width: 62ch;
   border-top: 1px solid var(--stroke);
-}
-.board-head {
-  display: flex; align-items: baseline; justify-content: space-between;
-  gap: 8px 12px; flex-wrap: wrap;
 }
 .board-tag {
   font-family: var(--mono); font-size: var(--fs-1); color: var(--text-3);
@@ -1109,22 +1034,22 @@ a.ghost-btn { text-decoration: none; }
 .footer-meta .footer-source { position: relative; }
 /* Four words and a line that grows under the one you are pointing at. No
    dots, boxes or pills: a footer should not be the loudest row on the page. */
-.footer-meta a, .footer-meta .footer-link {
+.footer-meta a {
   position: relative;
   display: inline-block; padding: 7px 9px;
   color: var(--text-2); font: inherit;
   cursor: pointer; text-decoration: none;
   transition: color var(--speed);
 }
-.footer-meta a::after, .footer-meta .footer-link::after {
+.footer-meta a::after {
   content: ""; position: absolute; left: 9px; right: 9px; bottom: 3px; height: 1px;
   background: currentColor; opacity: 0.9;
   transform: scaleX(0); transform-origin: left center;
   transition: transform 260ms var(--ease-out);
 }
-.footer-meta a:hover, .footer-meta .footer-link:hover { color: var(--text); }
-.footer-meta a:hover::after, .footer-meta .footer-link:hover::after { transform: scaleX(1); }
-.footer-meta a:focus-visible, .footer-meta .footer-link:focus-visible {
+.footer-meta a:hover { color: var(--text); }
+.footer-meta a:hover::after { transform: scaleX(1); }
+.footer-meta a:focus-visible {
   outline: 2px solid var(--ring); outline-offset: 2px;
 }
 
@@ -1345,7 +1270,6 @@ a.ghost-btn { text-decoration: none; }
 .field-help a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .field-row { display: flex; gap: 6px; align-items: center; }
 .wrap-row { flex-wrap: wrap; }
-.footnote { margin-top: -4px; }
 
 .text-input, .select {
   width: 100%; padding: 8px 10px;
@@ -1622,21 +1546,12 @@ a.ghost-btn { text-decoration: none; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(10px) scale(0.98); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(4px); } }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 1ms !important;
-    animation-delay: 0s !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 1ms !important;
-  }
-}
 
 /* ---------- responsive ---------- */
 /* iPhone SE, small Androids in landscape: less air, so the fetch button is
    still on screen without scrolling */
 @media (max-height: 700px) {
   .hero { padding-top: 2vh; padding-bottom: 2vh; }
-  .hero-kicker { margin-bottom: 10px; }
   .footer-meta { font-size: var(--fs-1); }
 }
 
@@ -1644,7 +1559,6 @@ a.ghost-btn { text-decoration: none; }
   .topbar { padding: 8px 6px; padding-top: max(8px, env(safe-area-inset-top)); gap: 4px; }
   .nav-link { padding: 5px 6px; }
   .brand { gap: 6px; }
-  .topbar-actions { gap: 3px; }
   .topbar .icon-btn,
   .topbar .instance-pill,
   .sources-toggle { width: 36px; height: 36px; }
@@ -1673,24 +1587,21 @@ a.ghost-btn { text-decoration: none; }
   }
   /* 16px whatever the pointer says: a phone that reports hover:hover (some
      Android browsers do) was still zooming the page on focus */
-  #url-input { font-size: 16px; }
   .text-input, .select, #instance-url, .board-text, .report-note { font-size: 16px; }
   /* any field a thumb can land in is 16px: below that Safari zooms the page
      on focus and never zooms back */
   input[type="text"], input[type="url"], input[type="search"],
   input:not([type]), textarea, select { font-size: 16px; }
-  .mode { height: 34px; padding: 0 12px; font-size: var(--fs-2); }
-  .icon-btn { width: 36px; height: 36px; }
+  .mode { font-size: var(--fs-2); }
   .ghost-btn { height: 36px; padding: 0 12px; }
   .ghost-btn.small { height: 36px; }
   .text-input { height: 40px; }
   .primary-btn { height: 40px; padding: 0 16px; }
   /* everything you tap in the bar is at least 40px tall, including the two
      that look like plain text */
-  .nav-link { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 10px; }
+  .nav-link { display: inline-flex; align-items: center; min-height: 40px; }
   .brand { min-height: 40px; }
   .brand-text { padding: 2px 0; }
-  .q-actions .icon-btn, .rq-actions .icon-btn { width: 34px; height: 34px; }
   @media (orientation: landscape) and (hover: none) {
     .topbar {
       padding-left: max(16px, env(safe-area-inset-left));
@@ -1704,7 +1615,6 @@ a.ghost-btn { text-decoration: none; }
   /* iOS Safari floats its toolbar over the bottom of the page, and a bar at
      bottom: 0 puts its labels underneath that pill. The bar stays put; its
      content moves up by the height of the toolbar. */
-  .sources-panel { max-height: calc(100dvh - 180px); }
   /* the name is the product: keep "cc" on phones, just tighter */
   .brand-text { font-size: var(--fs-4); }
   .brand { gap: 7px; }
@@ -1715,18 +1625,16 @@ a.ghost-btn { text-decoration: none; }
   .instance-pill { width: 40px; height: 40px; padding: 0; }
   .dock-btn { width: 40px; height: 40px; }
   .dock-badge { min-width: 13px; height: 13px; font-size: var(--fs-1); animation: none !important; }
-  .lede { font-size: var(--fs-3); }
-  .composer-main { flex-wrap: wrap; }
   /* iOS zooms any field under 16px, which left the page scrolled sideways
      after typing in Settings */
-  .text-input, .select, #api-key, #instance-url, #settings-search { font-size: 16px; }
+  .text-input, .select, #api-key, #instance-url { font-size: 16px; }
   /* thumb-sized controls: Apple asks for 44pt, Google for 48dp */
   .icon-btn { width: 44px; height: 44px; }
   .q-actions .icon-btn, .rq-actions .icon-btn { width: 40px; height: 40px; }
   .mode { height: 40px; flex: 1 1 0; justify-content: center; }
   /* one row: the three modes fill it, the format switch ends it. Anything the
      composer has to say wraps underneath, full width. */
-  .composer-foot { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .composer-foot { flex-direction: row; align-items: center; }
   .mode-group { flex: 1 1 auto; min-width: 0; }
   .mode-group, .modes { width: auto; }
   .modes { flex: 1 1 auto; }
@@ -1734,7 +1642,7 @@ a.ghost-btn { text-decoration: none; }
   .composer-cta .format-note { display: none; }
   .composer-cta .hint {
     order: 9; flex-basis: 100%; width: 100%;
-    max-width: none; text-align: left; font-size: var(--fs-2);
+    max-width: none; text-align: left;
   }
 
   /* the one action, sized for a thumb: sitting at the field's right edge while
@@ -1746,14 +1654,11 @@ a.ghost-btn { text-decoration: none; }
   .composer-tools { margin-left: auto; flex: none; }
   /* one width for both jobs: the control must not resize under the thumb that
      is already on it */
-  #paste-btn { width: 118px; height: 44px; }
-  #paste-btn .pb-label { font-size: var(--fs-3); }
   /* the format switch sits beside fetch, not alone on its own line */
   .composer-cta #tune-mode { order: 5; flex: none; width: 40px; height: 40px; }
   /* a thumb expects the button to be there, so on a phone the word stays dim */
   #paste-btn[data-state="get"] { box-shadow: none; }
   .composer-cta .ghost-btn { height: 48px; }
-  #tune-mode { width: 40px; height: 40px; }
   .icon-btn.help-btn,
   .icon-btn.donate-btn { width: 40px; height: 40px; }
   .icon-btn.help-btn svg { width: 17px; height: 17px; }
@@ -1777,7 +1682,6 @@ a.ghost-btn { text-decoration: none; }
   .service-badge[data-empty="true"] { display: none; }
   .service-badge[data-empty="false"] { padding: 0; }
   .service-name { font-size: var(--fs-1); }
-  #url-input { font-size: 16px; }
   .composer-foot { flex-wrap: wrap; gap: 8px; }
   .composer-cta { width: 100%; }
   .format-note { margin-right: auto; }
@@ -1805,20 +1709,6 @@ a.ghost-btn { text-decoration: none; }
   .toast { justify-content: flex-start; }
 }
 
-/* ---------- about / shortcuts ---------- */
-.about-line { margin: 0; color: var(--text-2); font-size: var(--fs-3); line-height: 1.55; }
-.about-link { color: var(--text); font-size: var(--fs-3); font-family: var(--mono); text-decoration: underline; text-underline-offset: 3px; }
-.about-link:hover { color: var(--text-2); }
-/* ---------- shortcuts ---------- */
-.shortcuts { display: grid; gap: 8px; }
-.shortcut-row { display: flex; align-items: center; gap: 12px; font-size: var(--fs-3); color: var(--text-2); }
-.shortcut-row kbd {
-  min-width: 44px; padding: 3px 8px; border-radius: 5px; text-align: center;
-  border: 1px solid var(--stroke-2); background: var(--surface);
-  font-family: var(--mono); font-size: var(--fs-2); color: var(--text);
-}
-
-/* ---------- footer proof ---------- */
 /* ---------- navigation ---------- */
 .nav { display: flex; align-items: center; gap: 0; margin-right: auto; margin-left: -8px; }
 /* the way back out of a tool, shown only while a tool is open */
@@ -1858,7 +1748,7 @@ body[data-view="clean"] .nav-download,
   font-family: var(--mono); font-size: var(--fs-6); font-weight: 500;
   text-align: center;
 }
-.page-lede { margin-left: auto; margin-right: auto; text-align: center; }
+.page-lede { margin-left: auto; margin-right: auto; }
 
 /* ---------- status page ---------- */
 .status-card {
@@ -2010,9 +1900,8 @@ body[data-view="clean"] .nav-download,
 .sources-toggle {
   /* the open panel's veil sits over the bar. the cross is the way out, so it
      has to stay above it, hover and all. */
-  position: relative; z-index: calc(var(--z-veil) + 1);
-  display: inline-flex; align-items: center; gap: 7px;
-  height: 34px; padding: 0 12px 0 10px; border-radius: 999px;
+  position: relative; z-index: calc(var(--z-veil) + 1); gap: 7px;
+  height: 34px; border-radius: 999px;
   border: 1px solid var(--stroke); background: transparent;
   color: var(--text-2); font-family: var(--mono); font-size: var(--fs-2);
   cursor: pointer; touch-action: manipulation;
@@ -2026,7 +1915,6 @@ body[data-view="clean"] .nav-download,
 }
 /* plus, turned once: the same control says "open" and "close" */
 .sources-toggle[aria-expanded="true"] .sources-glyph { transform: rotate(45deg); }
-.sources-toggle[aria-expanded="true"] { color: var(--text); }
 .sources-toggle:hover { color: var(--text); border-color: var(--stroke-2); background: var(--surface); }
 .sources-toggle[aria-expanded="true"] {
   color: var(--text); border-color: var(--stroke-2); background: var(--surface-2);
@@ -2046,12 +1934,7 @@ body[data-view="clean"] .nav-download,
 .sources-panel {
   position: absolute; z-index: var(--z-sheet); top: calc(100% + 8px); left: 50%;
   transform: translateX(-50%);
-  width: min(440px, calc(100vw - 40px));
-  max-height: min(68dvh, 500px);
-  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
-  padding: 11px 12px 12px; text-align: left;
-  border: 1px solid var(--stroke-2); border-radius: 14px;
-  background: var(--bg-elev); box-shadow: var(--shadow-2);
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; text-align: left;
   transform-origin: top center;
   animation: sources-in 240ms var(--ease-out) both;
 }
@@ -2078,14 +1961,6 @@ body[data-view="clean"] .nav-download,
 .sources-handle { display: none; }
 
 /* the chips are a block, not a ragged wrap: same columns, same rhythm */
-.sources-panel .source-chips {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-  gap: 5px;
-}
-.sources-panel .source-chip {
-  padding: 6px 9px; line-height: 1.4;
-  font-size: clamp(0.64rem, 2.8vw, 0.72rem);
-}
 .sources-panel .sources-note { margin-top: 10px; }
 
 /* on a phone it is a sheet: it rises from the bottom edge, the tap that opened
@@ -2096,17 +1971,10 @@ body[data-view="clean"] .nav-download,
   .sources-panel {
     /* the + lives in the top bar, so the list drops from the bar. a sheet that
        rose from the bottom edge came from somewhere the press did not. */
-    position: fixed; left: 8px; right: 8px;
+    position: fixed;
     top: calc(58px + env(safe-area-inset-top, 0px));
     bottom: auto;
-    width: auto;
-    /* it used to be every pixel left under the bar, which read as a new page.
-       two thirds of the glass is enough for sixty chips and keeps the page
-       visible behind it. */
-    max-height: min(62dvh, 440px);
     transform: none; transform-origin: top center;
-    border-radius: 16px;
-    padding: 12px 14px 14px;
     box-shadow: 0 24px 50px -28px rgba(0, 0, 0, 0.9);
     animation: sources-drop 190ms var(--ease-out) both;
   }
@@ -2121,8 +1989,8 @@ body[data-view="clean"] .nav-download,
   }
   .sources-handle { display: none; }
   .sources-head { margin-bottom: 10px; }
-  .sources-panel .source-chips { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 6px; }
-  .sources-panel .source-chip { min-height: 38px; display: inline-flex; align-items: center; justify-content: center; }
+  .sources-panel .source-chips { gap: 6px; }
+  .sources-panel .source-chip { display: inline-flex; align-items: center; justify-content: center; }
   .sources-panel .sources-note { font-size: var(--fs-1); }
 }
 @media (max-width: 430px) {
@@ -2130,7 +1998,7 @@ body[data-view="clean"] .nav-download,
      row lines up; the plus inside is what got smaller, not the target */
   .sources-wrap { height: 40px; }
   .sources-toggle {
-    width: 40px; height: 40px; padding: 0;
+    width: 40px; height: 40px;
     justify-content: center; border-radius: 12px;
   }
   /* the wrap is absolute at 50% of the bar's padding box; the buttons beside
@@ -2166,9 +2034,6 @@ body[data-view="clean"] .nav-download,
 }
 .source-chip:active { background: var(--surface-2); transform: scale(0.98); transition: none; }
 .source-chip[hidden] { display: none; }
-.source-chip.is-muted { color: var(--text-3); border-style: dashed; opacity: 0.8; }
-.sources-foot { margin: 0; color: var(--text-3); font-size: var(--fs-1); line-height: 1.4; }
-.sources-empty { margin: 0; color: var(--text-3); font-size: var(--fs-2); text-align: center; }
 .sources-note {
   margin: 10px 0 0; color: var(--text-3); font-size: var(--fs-1); line-height: 1.45;
   max-width: 62ch;
@@ -2265,8 +2130,6 @@ body[data-view="clean"] .nav-download,
 }
 
 /* ---------- donations ---------- */
-.donate-lede { color: var(--text-2); font-size: var(--fs-4); line-height: 1.6; margin: 0 0 12px; }
-.donate-note { color: var(--text-3); font-size: var(--fs-2); margin: 0 0 14px; }
 .donate-list { display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; }
 .donate-row .ghost-btn { min-width: 78px; justify-content: center; }
 .addr-copy.is-copied svg, .donate-row .ghost-btn.is-copied svg { color: var(--text); }
@@ -2305,7 +2168,6 @@ body[data-view="clean"] .nav-download,
 }
 a.donate-value { color: var(--accent); }
 a.donate-value:hover { text-decoration: underline; }
-.donate-hint { font-size: var(--fs-2); color: var(--text-3); }
 .donate-value[data-address], .addr-value[data-address] {
   cursor: pointer; user-select: all; letter-spacing: 0.04em; border-radius: 3px;
 }
@@ -2480,7 +2342,7 @@ a.donate-value:hover { text-decoration: underline; }
 .terms a:hover { text-decoration-color: var(--text); }
 .terms li + li { margin-top: 5px; }
 .terms b { color: var(--text); font-weight: 600; }
-.page-lede { margin-top: 6px; max-width: 62ch; color: var(--text-3); font-size: var(--fs-4); line-height: 1.6; }
+.page-lede { margin-top: 6px; }
 
 .dropzone {
   position: relative;
@@ -2540,7 +2402,7 @@ a.donate-value:hover { text-decoration: underline; }
 .rq-actions .icon-btn { width: var(--h-sm); height: var(--h-sm); border-radius: var(--r-sm); }
 .rq-actions .icon-btn svg { width: 13px; height: 13px; }
 
-.remux-help { margin-top: 26px; border-top: 1px solid var(--stroke); }
+.remux-help { border-top: 1px solid var(--stroke); }
 .remux-help summary {
   display: inline-flex; align-items: center; gap: 7px;
   padding: 12px 0; cursor: pointer; list-style: none;
@@ -2612,20 +2474,18 @@ a.donate-value:hover { text-decoration: underline; }
 .nav-tools > summary::-webkit-details-marker { display: none; }
 .nav-tools[open] > summary .chev { transform: rotate(180deg); }
 .nav-menu {
-  position: absolute; top: calc(100% + 8px); left: 0; z-index: var(--z-pop);
-  display: grid; min-width: 148px; padding: 5px;
+  position: absolute;
+  display: grid;
   border: 1px solid var(--stroke-2); border-radius: var(--r-md);
   background: var(--bg-elev); box-shadow: var(--shadow-2);
   transform-origin: top left;
   animation: drop-in 220ms var(--ease-out) both;
 }
 .nav-menu a {
-  transition: background var(--speed), color var(--speed), padding-left 120ms ease-out;
-  padding: 7px 9px; border-radius: var(--r-sm);
   color: var(--text-2); font-family: var(--mono); font-size: var(--fs-2);
 }
 .nav-menu a:hover { background: var(--surface-2); color: var(--text); }
-.nav-menu a.is-active { background: var(--surface-3); color: var(--text); }
+.nav-menu a.is-active { color: var(--text); }
 
 /* ---------- tool panels ---------- */
 .tool { margin-top: 24px; display: grid; gap: 14px; }
@@ -2674,7 +2534,6 @@ a.donate-value:hover { text-decoration: underline; }
   .tag-key { width: auto; }
   .track { grid-template-columns: 18px 1fr; row-gap: 6px; }
   .badge { grid-column: 2; justify-self: start; }
-  .nav-menu { left: auto; right: 0; }
 }
 
 /* ---------- homepage lead ---------- */
@@ -2738,9 +2597,6 @@ a.donate-value:hover { text-decoration: underline; }
 @media (max-width: 720px), (hover: none) and (max-height: 520px) {
   #download-view {
     padding-top: 168px;
-    /* phone: the block is a little taller because the tools wrap, and the
-       bottom bar takes 70px, so centre the same way with a smaller offset */
-    padding-top: clamp(112px, calc(50svh - 200px), 300px);
   }
   .composer-note { font-size: var(--fs-2); }
 }
@@ -2790,22 +2646,6 @@ a.donate-value:hover { text-decoration: underline; }
 }
 .hero-logo { margin-bottom: clamp(18px, 3vh, 28px); }
 
-.meta-line {
-  margin-top: 12px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px;
-  color: var(--text-3); font-size: var(--fs-2); line-height: 1.5;
-}
-.meta-line code {
-  padding: 1px 5px; border-radius: 4px;
-  background: var(--surface-2); color: var(--text-2);
-  font-size: 0.95em; white-space: nowrap;
-}
-.meta-line a {
-  color: var(--text-3); text-decoration: none;
-  border-bottom: 1px solid transparent; transition: color var(--speed), border-color var(--speed);
-}
-.meta-line a:hover, .meta-line a:focus-visible { color: var(--text-2); border-bottom-color: var(--stroke-2); }
-.meta-dot { color: var(--text-3); opacity: 0.85; }
-
 /* hover/focus tip on the shortcut, so "<link>" isn't a riddle */
 .tip { position: relative; cursor: help; }
 .tip::after {
@@ -2823,17 +2663,10 @@ a.donate-value:hover { text-decoration: underline; }
   opacity: 1; transform: translateX(-50%) translateY(0);
 }
 .tip:focus-visible { outline: 1px solid var(--stroke-2); outline-offset: 2px; border-radius: 4px; }
-.shortcut-tag {
-  display: inline-block; margin-right: 7px; padding: 1px 7px;
-  border: 1px solid var(--stroke); border-radius: 999px;
-  font-family: var(--mono); font-size: var(--fs-1); letter-spacing: var(--label-track);
-  color: var(--text-3); vertical-align: 1px;
-}
 
 .services { margin-top: 10px; }
 @media (max-width: 720px), (hover: none) and (max-height: 520px) {
   .intro { margin-bottom: 14px; }
-  .intro-title { font-size: clamp(1.5rem, 7vw, 1.9rem); }
 }
 
 /* ---------- downloads dock ---------- */
@@ -2866,14 +2699,9 @@ a.donate-value:hover { text-decoration: underline; }
 }
 .dock-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .dock-panel .queue-list { gap: 6px; }
-.dock-panel .empty { padding: 8px 2px 4px; }
 
 @media (max-width: 720px), (hover: none) and (max-height: 520px) {
   .dock-panel {
-    position: fixed;
-    top: calc(54px + env(safe-area-inset-top));
-    left: 8px; right: 8px; width: auto;
-    max-height: min(70dvh, 560px);
     padding-bottom: calc(10px + env(safe-area-inset-bottom));
   }
   .nav-link[data-view="download"],
@@ -2973,11 +2801,6 @@ a.donate-value:hover { text-decoration: underline; }
   display: block; width: min(200px, 100%); height: auto;
   color: var(--text-2);
 }
-/* this used to spin. rotating a clipped, dash-patterned SVG group re-rasterises
-   the whole disc every frame, and on a throttled phone that cost a full second
-   before the page could paint at all. static ring, same look. */
-.donate-orbit { transform-origin: 150px 150px; }
-
 /* the jar */
 .support {
   margin-top: 26px; overflow: hidden;
@@ -3247,10 +3070,6 @@ a.addr-value:hover { color: var(--text); }
   .share-chip { height: 40px; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .donate-orbit { animation: none; }
-}
-
 /* ---------- mini progress ---------- */
 .mini-dock { display: none; }
 @media (max-width: 720px), (hover: none) and (max-height: 520px) {
@@ -3279,7 +3098,7 @@ a.addr-value:hover { color: var(--text); }
   .mini-pct { color: var(--text) !important; font-weight: 600; }
   .mini-sub { font-size: var(--fs-2); }
   .mini-line b, .mini-line span { font-size: var(--fs-3); }
-  .mini-track { height: 4px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+  .mini-track { border-radius: 999px; background: var(--surface-3); overflow: hidden; }
   .mini-go { width: 22px; height: 22px; flex: none; display: grid; place-items: center; color: var(--text-3); }
   .mini-go svg { width: 14px; height: 14px; }
 
@@ -3300,7 +3119,7 @@ a.addr-value:hover { color: var(--text); }
   .mini-dock[data-state="ready"]:active { transform: scale(0.995); }
   .mini-track span {
     display: block; height: 100%; background: var(--text); transform-origin: left;
-    transform: scaleX(0); transition: transform 220ms linear;
+    transform: scaleX(0);
   }
   .mini-dock[data-live="false"] .mini-track span { animation: glide 1.35s var(--ease) infinite; }
 }
@@ -3394,7 +3213,6 @@ a.addr-value:hover { color: var(--text); }
     padding: 9px;
   }
   .dock-head { padding-bottom: 7px; }
-  body { padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* a row that has just been created rises; re-renders leave the rest alone */
@@ -3409,7 +3227,7 @@ a.addr-value:hover { color: var(--text); }
   /* drawn, not typed: a 17px arrow keeps its shape in every font and reads at
      a glance, where a 12px glyph disappeared into the card */
   content: "";
-  position: absolute; right: 12px; top: 50%;
+  position: absolute; top: 50%;
   width: 17px; height: 17px;
   background: currentColor;
   color: var(--text-2);
@@ -3451,14 +3269,9 @@ a.addr-value:hover { color: var(--text); }
   }
   .icon-btn:hover { translate: 0 -1px; }
 
-  /* the paste glyph leans up; the sources chevron leans down, the way it opens */
+  /* the paste glyph leans up */
   #paste-btn .pb-icons { transition: translate 200ms var(--ease); }
   #paste-btn:hover .pb-icons { translate: 0 -1px; }
-  .sources-toggle .sources-chev {
-    transition: transform 220ms var(--ease), opacity 160ms ease-out,
-                translate 200ms var(--ease);
-  }
-  .sources-toggle:hover .sources-chev { translate: 0 1px; }
 
   /* the primary arrow leans toward the click */
   #paste-btn[data-state="get"]:hover .pb-get { translate: 2px 0; }
@@ -3606,18 +3419,10 @@ a.addr-value:hover { color: var(--text); }
   justify-items: start; text-align: left;
 }
 
-[data-theme="light"] .tool-card {
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
-}
-[data-theme="light"] .tool-card:hover { background: var(--bg-elev); }
 
 @media (max-width: 720px), (hover: none) and (max-height: 520px) {
-  .tool-strip { gap: 6px; }
-  .tool-card { flex-direction: column; justify-content: center; gap: 7px; padding: 12px 6px 10px; }
   .tool-card-body { justify-items: center; }
   .tool-card-body span { display: none; }
-  .tool-card::after { display: none; }
   .recent-line { gap: 0 2px; }
 }
 
@@ -3651,8 +3456,6 @@ a.addr-value:hover { color: var(--text); }
 /* ---------- light theme: overrides (tokens live in the block at the top) ---------- */
 
 [data-theme="light"] .sources-count,
-[data-theme="light"] .source-chip.is-muted,
-[data-theme="light"] .empty-tip,
 [data-theme="light"] .donate-hero-art { opacity: 1; }
 
 [data-theme="light"] .tool-card { background: var(--bg-elev); box-shadow: var(--shadow-1); }
@@ -3667,7 +3470,6 @@ a.addr-value:hover { color: var(--text); }
 [data-theme="light"] .mbar-item:hover,
 [data-theme="light"] .share-chip:hover,
 [data-theme="light"] .footer-meta a:hover,
-[data-theme="light"] .footer-meta .footer-link:hover,
 [data-theme="light"] .addr:hover,
 [data-theme="light"] .donate-row:hover {
   background: var(--surface-2);
@@ -3811,8 +3613,7 @@ a.addr-value:hover { color: var(--text); }
    goes last because the phone block above sets wider chips. */
 @media (max-width: 360px) {
   .sources-panel { padding: 10px 12px 12px; }
-  .sources-panel .source-chips { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 4px; }
-  .sources-panel .source-chip { min-height: 36px; }
+  .sources-panel .source-chips { gap: 4px; }
 }
 
 /* ============================================================
