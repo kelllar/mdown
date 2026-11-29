@@ -210,7 +210,7 @@ export function QueuePanelHead() {
     </div>
     {batch && (
       <div className="dock-batch" role="group" aria-label="the whole list">
-        {readyCount > 1 && <button type="button" className="ghost-btn small" onClick={saveAllReady} title="save every finished file"><IconSave /><span>save all {readyCount}</span></button>}
+        {readyCount > 1 && <button type="button" className="ghost-btn small" onClick={() => void saveAllReady()} title="save every finished file"><IconSave /><span>save all {readyCount}</span></button>}
         {failed > 0 && <button type="button" className="ghost-btn small" onClick={retryFailed} title="retry every failed download"><IconRetry /><span>retry {failed} failed</span></button>}
         {activeCount > 1 && <button type="button" className="ghost-btn small" onClick={cancelAll} title="stop every download in the list"><IconClose /><span>stop all {activeCount}</span></button>}
       </div>
