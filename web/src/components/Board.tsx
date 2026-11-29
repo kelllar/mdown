@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiEndpoint, authHeaders } from "../api";
+import { BOARD_ENABLED } from "../constants";
 import { instanceStore, settingsStore, useStore } from "../store";
 
 /* The request board: off unless the address asks for it (?board=1) and the
@@ -11,7 +12,6 @@ interface Entry {
   text: string;
 }
 
-const BOARD_ENABLED = typeof location !== "undefined" && /[?&]board=(?!0)/.test(location.search);
 const TAG = "public, no name, no account";
 
 function ago(stamp: number): string {

@@ -82,6 +82,8 @@ export async function checkInstance(opts: { silent?: boolean } = {}): Promise<bo
       if (stamp !== seq) return false;
       // a deploy restarts the service for a second: one quiet retry
       await new Promise((r) => setTimeout(r, 900));
+      // a newer check (another address typed meanwhile) owns the answer now
+      if (stamp !== seq) return false;
       data = await askInstance(base);
     }
     if (stamp !== seq) return false;

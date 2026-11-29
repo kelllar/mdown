@@ -25,7 +25,6 @@ export function loadTools(): Promise<unknown> {
       .then(() => import("../tools/tools"))
       .catch((err) => {
         loading = null;
-        toast("The local tools did not load. Check the connection and reload.", "err");
         throw err;
       });
   }
@@ -34,7 +33,8 @@ export function loadTools(): Promise<unknown> {
 
 export function ToolView({ name, hidden }: { name: ToolName; hidden: boolean }) {
   useEffect(() => {
-    if (!hidden) void loadTools().catch(() => {});
+    // said only when a tool is open: a warm-up on hover fails quietly
+    if (!hidden) void loadTools().catch(() => toast("The local tools did not load. Check the connection and reload.", "err"));
   }, [hidden]);
   return <main className="wrap" data-view-panel={name} id={name === "remux" ? "remux-view" : undefined} hidden={hidden} />;
 }

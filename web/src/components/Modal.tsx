@@ -89,8 +89,9 @@ function Confirm({ spec }: { spec: Extract<ModalSpec, { kind: "confirm" }> }) {
 }
 
 function Picker({ itemId }: { itemId: string }) {
-  useStore(queueStore, (s) => s.v);
-  const item = getItem(itemId);
+  // the row itself, not the queue version: a progress tick elsewhere does not
+  // redraw the grid
+  const item = useStore(queueStore, (s) => s.items.find((i) => i.id === itemId));
   const entries = item?.picker?.entries || [];
   const [selected, setSelected] = useState<Set<number>>(() => new Set(entries.map((_, i) => i)));
   const [audio, setAudio] = useState(false);
