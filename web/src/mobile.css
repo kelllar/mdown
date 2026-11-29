@@ -226,7 +226,7 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 .tp-head { display: flex; align-items: center; justify-content: space-between; }
 .tp-title { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: var(--fs-1); color: var(--text); }
 .tp-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
-.tp-close { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: var(--text-3); cursor: pointer; }
+.tp-close { display: grid; place-items: center; width: var(--h); height: var(--h); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-3); cursor: pointer; transition: color var(--speed), background var(--speed); }
 .tp-close:hover { background: var(--surface-2); color: var(--text); }
 .tp-close svg { width: 14px; height: 14px; }
 .tp-lede { margin: 0; font-size: var(--fs-2); line-height: 1.55; color: var(--text-3); }
@@ -236,20 +236,22 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
   background: var(--btn); color: var(--accent-ink); text-decoration: none;
 }
 .tp-card:hover { background: var(--btn-hover); }
-.tp-card-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: color-mix(in srgb, var(--accent-ink) 8%, transparent); }
+.tp-card-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent-ink) 8%, transparent); }
 .tp-card-icon svg { width: 18px; height: 18px; }
 .tp-card-text { display: grid; gap: 1px; }
 .tp-card-text b { font-size: var(--fs-2); font-weight: 600; }
 .tp-card-text span { font-size: var(--fs-1); opacity: 0.65; }
 .tp-go { width: 15px; height: 15px; }
 .tp-coins { display: grid; gap: 2px; }
-.tp-coin { display: grid; grid-template-columns: 20px 1fr 32px; align-items: center; gap: 10px; min-height: 42px; padding: 0 2px 0 4px; border-radius: 8px; }
+.tp-coin { display: grid; grid-template-columns: 34px 1fr var(--h); align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border-radius: var(--r-sm); transition: background var(--speed); }
 .tp-coin:hover { background: var(--surface); }
-.tp-coin-icon, .tp-coin-icon svg { width: 18px; height: 18px; display: block; color: var(--text-2); }
+/* every payment row gets the same boxed icon as the card row */
+.tp-coin-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--r-sm); border: 1px solid var(--stroke); background: var(--surface); color: var(--text-2); }
+.tp-coin-icon svg { width: 18px; height: 18px; display: block; }
 .tp-coin-text { display: grid; gap: 1px; min-width: 0; }
 .tp-coin-text b { font-family: var(--mono); font-size: var(--fs-2); font-weight: 500; color: var(--text); }
 .tp-coin-text code { font-family: var(--mono); font-size: var(--fs-1); color: var(--text-3); }
-.tp-copy { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--stroke); border-radius: 8px; background: none; color: var(--text-3); cursor: pointer; }
+.tp-copy { display: grid; place-items: center; width: var(--h); height: var(--h); border: 1px solid var(--stroke); border-radius: var(--r-sm); background: none; color: var(--text-3); cursor: pointer; transition: color var(--speed), border-color var(--speed), background var(--speed); }
 .tp-copy:hover, .tp-copy.is-copied { color: var(--text); border-color: var(--stroke-2); background: var(--surface-2); }
 .tp-copy svg { width: 14px; height: 14px; }
 .tp-more {
