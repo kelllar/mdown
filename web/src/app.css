@@ -3821,3 +3821,9 @@ html[data-embed="1"] .footer { display: none; }
 html[data-embed="1"] body { padding-bottom: 0; }
 html[data-embed="1"] .donate-page { padding-top: 22px; padding-bottom: 28px; }
 html[data-embed="1"] .donate-hero { padding-top: 2px; }
+
+/* home-screen app, light theme: the black-translucent status bar draws white
+   text, so the strip under it stays dark */
+@media (display-mode: standalone) {
+  [data-theme="light"] .topbar { background: linear-gradient(var(--accent) 0 env(safe-area-inset-top, 0px), var(--bg) 0); }
+}

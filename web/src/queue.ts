@@ -1,6 +1,6 @@
 import { apiEndpoint, authHeaders, fetchProbe, friendlyError, getTurnstileToken, probeKey, probeSupported, readProbe, type ProbeData } from "./api";
 import {
-  DRM_SERVICES, ERROR_TEXT, LARGE_FILE_BYTES, MAX_CONCURRENT, MAX_URLS_PER_SUBMIT, XL_BYTES,
+  DRM_SERVICES, ERROR_TEXT, isPhone, LARGE_FILE_BYTES, MAX_CONCURRENT, MAX_URLS_PER_SUBMIT, XL_BYTES,
 } from "./constants";
 import {
   addHistory, clampBitrate, clampFormat, clampQuality, composerStore, createStore, instanceStore, nudgeComposer,
@@ -692,6 +692,9 @@ async function afterReady(item: QueueItem, blob: Blob | null): Promise<void> {
     return;
   }
   if (method === "share" && blob) {
+    // a long fetch outlives the tap, and share() without one fails into a
+    // plain download: leave the row for the person to tap instead
+    if (!hasUserGesture()) return setStatus(item, "ready", "ready, tap share");
     if (!(await shareItem(item, true))) saveBlob(item);
   } else if (method === "copy" && item.sourceUrl) {
     if (await copyText(item.sourceUrl)) toast("Link copied", "info");
@@ -704,7 +707,14 @@ let toldWhere = false;
 function tellWhereItWent(): void {
   if (toldWhere) return;
   toldWhere = true;
-  toast("Saved to " + SAVED_WHERE, "ok");
+  // on iOS the file is not anywhere yet: Safari still asks first
+  toast(IS_IOS ? "Safari will ask: tap Download. It then goes to " + SAVED_WHERE + "." : "Saved to " + SAVED_WHERE, "ok");
+}
+
+/* true when the page may still call share(): browsers without
+   userActivation are given the benefit of the doubt */
+export function hasUserGesture(activation: { isActive: boolean } | undefined = typeof navigator !== "undefined" ? navigator.userActivation : undefined): boolean {
+  return !activation || activation.isActive;
 }
 
 function clickDownload(href: string, filename: string): void {
@@ -779,9 +789,52 @@ export function openSource(item: QueueItem): void {
 /* the whole list at once                                               */
 /* ------------------------------------------------------------------ */
 
-export function saveAllReady(): void {
+export type SaveAllPlan = "none" | "share" | "first" | "stagger";
+/* a phone honours one download per tap, and the staggered clicks land after
+   the tap is over: one share sheet carries every file, else only the first */
+export function planSaveAll(count: number, phone: boolean, canShareAll: boolean): SaveAllPlan {
+  if (!count) return "none";
+  if (!phone) return "stagger";
+  return canShareAll ? "share" : "first";
+}
+
+function saveOne(item: QueueItem): void {
+  if (item.blob) saveBlob(item);
+  else openSource(item);
+}
+
+export async function saveAllReady(): Promise<void> {
   const ready = queueStore.get().items.filter((i) => i.status === "ready");
-  ready.forEach((item, n) => setTimeout(() => (item.blob ? saveBlob(item) : openSource(item)), n * 250));
+  const withBlob = ready.filter((i) => i.blob);
+  let files: File[] = [];
+  if (isPhone() && withBlob.length === ready.length && typeof navigator.canShare === "function") {
+    files = withBlob.map((i) => new File([i.blob!], i.filename || "download", { type: i.blob!.type || "application/octet-stream" }));
+  }
+  let canShareAll = false;
+  try {
+    canShareAll = files.length > 1 && navigator.canShare({ files });
+  } catch {
+    canShareAll = false;
+  }
+  const plan = planSaveAll(ready.length, isPhone(), canShareAll);
+  if (plan === "none") return;
+  if (plan === "stagger") {
+    ready.forEach((item, n) => setTimeout(() => saveOne(item), n * 250));
+    return;
+  }
+  if (plan === "share") {
+    try {
+      await navigator.share({ files });
+      for (const item of withBlob) setStatus(item, "done", "shared");
+      noteSaved();
+      trimSavedBlobs();
+      return;
+    } catch (err) {
+      if (isAbort(err)) return;
+    }
+  }
+  saveOne(ready[0]);
+  if (ready.length > 1) toast("Your phone saves one file per tap. Tap download on the rest.", "info");
 }
 
 export function retryFailed(): void {
