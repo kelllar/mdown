@@ -206,7 +206,7 @@ export function QueuePanelHead() {
       </span>
       <span className="section-actions">
         <span className="qstats" id="queue-stats">{stats}</span>
-        <button type="button" className="ghost-btn small" id="clear-finished" hidden={!canClear} onClick={clearFinished} title="clear finished downloads">clear</button>
+        <button type="button" className="ghost-btn small" id="clear-finished" hidden={!canClear} onClick={() => { clearFinished(); document.querySelector<HTMLElement>("#queue-panel .dock-close, #queue-panel button:not([hidden])")?.focus(); }} title="clear finished downloads">clear</button>
         <button type="button" className="icon-btn" id="queue-close" aria-label="close downloads" title="close" onClick={() => setPanel("none")}>
           <IconClose />
         </button>

@@ -5,7 +5,7 @@ import { navigate } from "../routing";
 import { IconArrow, IconCard, IconCheck, IconClose, IconCopy, IconHeart, Svg } from "../icons";
 import { copyText, cx } from "../util";
 import { createStore } from "../store";
-import { queueStore } from "../queue";
+import { modalStore, queueStore } from "../queue";
 import { useFocusReturn } from "./Header";
 
 /** set by the nudge: the jar it opens takes focus on its close button */
@@ -196,7 +196,9 @@ export function TipNudge() {
   // the phone's progress bar sits in the same place: a live download goes first
   const active = useStore(queueStore, (q) => q.items.some((i) => ["queued", "working", "downloading", "ready"].includes(i.status)));
   // an open panel or sheet owns that space too: the prompt waits for it to close
-  const panel = useStore(uiStore, (s) => s.panel !== "none" || s.settingsOpen);
+  const layer = useStore(uiStore, (s) => s.panel !== "none" || s.settingsOpen || s.helpOpen);
+  const dialog = useStore(modalStore) !== null;
+  const panel = layer || dialog;
   const busy = active || panel;
   // the ten seconds count only while it is on screen: in a batch it waits for
   // the last download, then shows, instead of timing out unseen

@@ -545,6 +545,8 @@ function handleApiError(item: QueueItem, code: string, context?: Record<string, 
         ? "This track isn't available to the API. It may be private, region-locked, Go+ only, or the uploader turned off app playback."
         : "This audio isn't available. It may be private, removed, region-locked or age-gated.")
       : "This video isn't available. It may be private, removed, region-locked or age-gated.";
+    // a site mdown has no source for: say that, not "private or removed"
+    if (!detectService(item.url)?.id) text = "No video found at this link. mdown may not support this site yet: see the sources list.";
   }
   if (code === "api.instance.not_ready" && context?.reason === "disk") text = "This instance is out of disk space. Try again later.";
   if (code === "api.rate_limit") {

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { apiEndpoint, checkInstance } from "./api";
 import { isPhone, PHONE_QUERY } from "./constants";
 import { modalStore, submitUrls } from "./queue";
@@ -90,8 +90,17 @@ function useBackClosesLayers() {
   const layer = useStore(uiStore, (s) => s.settingsOpen || s.helpOpen || s.panel !== "none");
   const modal = useStore(modalStore);
   const open = layer || modal !== null;
+  const selfBack = useRef(false);
   useEffect(() => {
     const onPop = () => {
+      // our own history.back() (a layer closed) arrives late: if another layer
+      // opened in the meantime, it keeps the screen and gets its own entry
+      if (selfBack.current) {
+        selfBack.current = false;
+        const s = uiStore.get();
+        if (s.settingsOpen || s.helpOpen || s.panel !== "none" || modalStore.get()) history.pushState({ mdLayer: true }, "");
+        return;
+      }
       const m = modalStore.get();
       if (m?.kind === "confirm") m.resolve(false);
       if (m) modalStore.set(null);
@@ -104,6 +113,7 @@ function useBackClosesLayers() {
     if (open) {
       if (!(history.state && history.state.mdLayer)) history.pushState({ mdLayer: true }, "");
     } else if (history.state && history.state.mdLayer) {
+      selfBack.current = true;
       history.back();
     }
   }, [open]);

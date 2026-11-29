@@ -470,6 +470,8 @@ function Recent() {
       <button type="button" className="recent-clear" aria-label="clear recent links" onClick={() => {
         historyStore.set([]);
         toast("Recent links cleared", "ok");
+        // the button leaves with the strip: focus goes back to the field
+        document.getElementById("url-input")?.focus({ preventScroll: true });
       }}>clear</button>
     </p>
   );
