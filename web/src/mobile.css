@@ -215,7 +215,7 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
    tip jar popover (desktop dropdown, phone sheet above the bar)
    ============================================================ */
 .tp {
-  position: fixed; z-index: 96; width: 300px;
+  position: fixed; z-index: var(--z-sheet); width: 300px;
   display: grid; gap: 10px; padding: 14px;
   border: 1px solid var(--stroke-2); border-radius: 14px;
   background: #121214; box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.8);
@@ -280,7 +280,7 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
    the one tip prompt, after a download
    ============================================================ */
 .tn {
-  position: fixed; z-index: 92; right: 16px; bottom: 16px;
+  position: fixed; z-index: var(--z-sheet); right: 16px; bottom: 16px;
   display: flex; align-items: center; gap: 2px; padding: 4px;
   border: 1px solid var(--stroke-2); border-radius: 12px;
   background: var(--bg-elev); box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.8);
