@@ -32,7 +32,9 @@ build_and_copy() {
   "${SSH[@]}" 'install -d -m 0755 /opt/mdown/bin'
   scp -i "$SSH_KEY" -q "$HERE/dist/mdown-api" "root@$IP:/opt/mdown/bin/mdown-api.new"
   scp -i "$SSH_KEY" -q "$HERE/deploy/mdown-api.service" "root@$IP:/opt/mdown/bin/mdown-api-go.service"
-  "${SSH[@]}" 'chmod 0755 /opt/mdown/bin/mdown-api.new && /opt/mdown/bin/mdown-api.new -h >/dev/null 2>&1; true'
+  # only make it executable: the binary reads no flags, so running it (even
+  # with -h) starts a server, which holds port 9000 whenever that port is free
+  "${SSH[@]}" 'chmod 0755 /opt/mdown/bin/mdown-api.new'
 }
 
 case "$(${SSH[@]} uname -m)" in
@@ -109,6 +111,8 @@ fi
 mv /opt/mdown/bin/mdown-api.new /opt/mdown/bin/mdown-api
 install -m 0644 /opt/mdown/bin/mdown-api-go.service /etc/systemd/system/mdown-api.service
 systemctl stop mdown-go-staging 2>/dev/null || true
+# a stray copy started outside systemd would keep port 9000 from the service
+pkill -f '^/opt/mdown/bin/mdown-api.new' 2>/dev/null || true
 systemctl daemon-reload
 systemctl restart mdown-api
 sleep 2
