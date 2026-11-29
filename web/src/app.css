@@ -214,34 +214,8 @@ code, pre, kbd { font-family: var(--mono); font-size: 0.9em; }
 .brand-sub { transition: color 240ms var(--ease); }
 .brand:hover .brand-sub { color: var(--text-2); }
 
-/* The mark performs one download, the way a real one feels: the arrow falls
-   (slow start, quick end) and goes into the tray, which gives a little under
-   the weight; a beat later a new arrow comes down from the top and settles
-   with a long, soft stop. No bounce and no change of line weight. The arrow
-   is masked (see BrandMark), so nothing leaves the box. playMark()
-   adds .is-playing and takes it off at the end, so it never cuts off. */
-.mark-arrow, .mark-tray {
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
-}
-@keyframes mark-through {
-  0%     { transform: translateY(0);     animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.4); }
-  34%    { transform: translateY(16px);  animation-timing-function: step-end; }
-  44%    { transform: translateY(-24px); animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
-  100%   { transform: translateY(0); }
-}
-@keyframes mark-take {
-  0%, 20% { transform: translateY(0) scaleX(1);         animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1); }
-  33%     { transform: translateY(1.2px) scaleX(0.94);  animation-timing-function: var(--ease-out); }
-  70%     { transform: translateY(0) scaleX(1); }
-  100%    { transform: translateY(0) scaleX(1); }
-}
-.is-playing .mark-arrow { animation: mark-through 820ms linear both; }
-.is-playing .mark-tray  { animation: mark-take 820ms linear both; }
-@media (prefers-reduced-motion: reduce) {
-  .is-playing .mark-arrow, .is-playing .mark-tray { animation: none; }
-  .brand-mark { transition: none; }
-}
+/* the mark is still: a logo that moves on every pass of the pointer reads as
+   a toy. Hover answers with the box brightening, nothing more. */
 .brand-text {
   font-family: var(--mono); font-size: var(--fs-3); font-weight: 500;
   letter-spacing: -0.02em; white-space: nowrap;
