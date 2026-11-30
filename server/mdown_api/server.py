@@ -169,7 +169,27 @@ class Handler(BaseHTTPRequestHandler):
         # A proxy *appends* the address it saw to any header the client sent.
         # Taking the first entry would let one header spoof a fresh identity on
         # every request and walk straight through the rate limiter.
+        #
+        # CF-Connecting-IP is answered first, and only from a proxy peer: it is
+        # set by Cloudflare and a browser cannot set it, so it is both more
+        # accurate than the last X-Forwarded-For entry and the only thing that
+        # keeps every visitor behind Cloudflare out of one shared bucket.
         if self.config.trust_proxy:
+            peer = self.client_address[0]
+            local_peer = False
+            try:
+                addr = ipaddress.ip_address(peer)
+                local_peer = addr.is_loopback or addr.is_private
+            except ValueError:
+                pass
+            if local_peer:
+                real = self.headers.get("CF-Connecting-IP", "").strip()
+                if real:
+                    try:
+                        ipaddress.ip_address(real)
+                        return real
+                    except ValueError:
+                        pass
             forwarded = self.headers.get("X-Forwarded-For", "")
             if forwarded:
                 candidate = forwarded.split(",")[-1].strip()

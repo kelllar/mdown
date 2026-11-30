@@ -230,12 +230,22 @@ func (s *Server) clientIP(r *http.Request) string {
 	if err != nil {
 		host = r.RemoteAddr
 	}
-	// X-Forwarded-For is only believed from a proxy on this machine or network;
-	// from anyone else it is the client naming its own rate-limit bucket
+	// Answered in this order:
+	//   1. the socket peer, when it is not a proxy on this machine or network
+	//   2. CF-Connecting-IP, but only from a loopback or private peer. Cloudflare
+	//      sets it and a browser cannot; without it every visitor behind
+	//      Cloudflare shares one bucket and the first forty requests of the
+	//      minute lock out the rest of the internet.
+	//   3. X-Forwarded-For, last hop first: a proxy appends what it saw, so the
+	//      rightmost entry is the last trustworthy one. Taking the leftmost
+	//      would let a client prepend a fake address and mint itself a new
+	//      bucket per request.
 	if peer := net.ParseIP(host); s.cfg.TrustProxy && peer != nil && (peer.IsLoopback() || peer.IsPrivate()) {
+		if real := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); real != "" && net.ParseIP(real) != nil {
+			return bucketIP(real)
+		}
 		if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
 			parts := strings.Split(fwd, ",")
-			// the proxy appends what it saw; the first entry is the client's word
 			candidate := strings.TrimSpace(parts[len(parts)-1])
 			if net.ParseIP(candidate) != nil {
 				return bucketIP(candidate)
@@ -402,7 +412,7 @@ func (s *Server) checkOrigin(r *http.Request) error {
 	if origin == "" {
 		origin = "none"
 	}
-	return errWith("api.auth.origin", 403, map[string]any{"origin": origin}, "origin not allowed")
+	return errWith("api.auth.origin", 403, map[string]any{"origin": SafeLogField(origin)}, "origin not allowed")
 }
 
 func (s *Server) checkTurnstile(r *http.Request, token string) error {
@@ -991,6 +1001,9 @@ func (s *Server) fileHeaders(w http.ResponseWriter, r *http.Request, filename, m
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; sandbox")
 	h.Set("X-Frame-Options", "DENY")
+	// plain header syntax is what ffmpeg's -headers relies on upstream, and a
+	// browser pieces a media response anyway: ask for it unencoded
+	h.Set("Accept-Encoding", "identity")
 	s.cors(w, r)
 }
 
@@ -1053,6 +1066,9 @@ func (s *Server) serveTunnel(w http.ResponseWriter, r *http.Request, token strin
 		}
 	}
 	_, path, name := t.snapshot()
+	if s.jobs.tunnelStale(path) {
+		return ErrNotFound()
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return ErrNotFound()

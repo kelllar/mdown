@@ -23,6 +23,10 @@ RestartSec=3
 TimeoutStopSec=20
 
 # --- isolation ------------------------------------------------------------
+# The unit is one of two things standing between a hostile media URL and the
+# box (the other is the egress proxy in the API itself). Every line below is
+# available on Ubuntu 24.04's systemd 255, and each one is here because a
+# subprocess — yt-dlp, ffmpeg, ffprobe — is fed a URL from the internet.
 NoNewPrivileges=yes
 PrivateTmp=yes
 PrivateDevices=yes
@@ -30,11 +34,24 @@ ProtectSystem=strict
 ProtectHome=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
+ProtectKernelLogs=yes
 ProtectControlGroups=yes
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
 RestrictNamespaces=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=no
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=~@clock @debug @cpu-emulation @obsolete @raw-io @swap @reboot @module
+SystemCallErrorNumber=EPERM
+# nothing outside these branches may be exec'd: the tools are the attack
+# surface and the interpreter must not be swapped out from under them
+NoExecPaths=/
+ExecPaths=/opt /usr /bin
 ReadWritePaths=/var/lib/mdown
 
 # --- resource ceilings ----------------------------------------------------
@@ -42,6 +59,7 @@ ReadWritePaths=/var/lib/mdown
 MemoryMax=1536M
 CPUQuota=180%
 TasksMax=256
+LimitNOFILE=8192
 
 # --- logging --------------------------------------------------------------
 StandardOutput=journal

@@ -2,12 +2,14 @@ package mdown
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -214,11 +216,36 @@ func dialContext(ctx context.Context, network, address string) (net.Conn, error)
 	return safeDialer.DialContext(ctx, network, address)
 }
 
+// dialTLSContext is dialContext plus the TLS handshake, for the transport's
+// own TLS path.
+func dialTLSContext(ctx context.Context, network, address string) (net.Conn, error) {
+	conn, err := dialContext(ctx, network, address)
+	if err != nil {
+		return nil, err
+	}
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		conn.Close()
+		return nil, err
+	}
+	tlsConn := tls.Client(conn, &tls.Config{ServerName: host, NextProtos: []string{"h2", "http/1.1"}, MinVersion: tls.VersionTLS12})
+	hctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if err := tlsConn.HandshakeContext(hctx); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	return tlsConn, nil
+}
+
 // upstreamClient fetches from sources. No redirect limit beyond Go's ten; the
-// dialer re-checks every hop.
+// dialer re-checks every hop. DialTLSContext is set as well: HTTP/2 with a
+// TLS client hello sends the name in the handshake, so a transport that dials
+// TLS on its own would otherwise skip the address check for every https CDN.
 var upstreamClient = &http.Client{
 	Transport: &http.Transport{
 		DialContext:           dialContext,
+		DialTLSContext:        dialTLSContext,
 		ForceAttemptHTTP2:     true,
 		MaxIdleConns:          64,
 		MaxIdleConnsPerHost:   16,
@@ -301,6 +328,147 @@ func RedactLog(v string) string {
 	v = queryLogRE.ReplaceAllString(v, "")
 	v = tunnelLogRE.ReplaceAllString(v, "/tunnel/[redacted]")
 	return urlLogRE.ReplaceAllString(v, "[url]")
+}
+
+// ErrBadMediaURL labels a URL that reached the fetch layer unsanitised.
+func ErrBadMediaURL(reason string) error {
+	return ErrURLInvalid("media url " + reason)
+}
+
+// ValidateMediaURL is the cheap re-check for a URL that arrives from yt-dlp
+// rather than from a visitor: formats, thumbnails, subtitle tracks and every
+// redirect hop. It does not resolve DNS (the dialer does that at connect
+// time), but it does insist on the shapes the fetch paths depend on: an
+// http(s) scheme, a host, no whitespace, no backslash, no credentials. A
+// backslash matters because ffmpeg's own URL parser treats it as a separator,
+// so "https://evil.example/\@127.0.0.1/" is one URL to Go and another to the
+// protocols it hands to ffmpeg.
+func ValidateMediaURL(raw string) error {
+	if raw == "" {
+		return ErrBadMediaURL("is empty")
+	}
+	if len(raw) > maxURLLength {
+		return ErrBadMediaURL("is too long")
+	}
+	for _, r := range raw {
+		if r <= 0x20 || r >= 0x7f {
+			return ErrBadMediaURL("has whitespace or a control character")
+		}
+	}
+	if strings.ContainsRune(raw, '\\') {
+		return ErrBadMediaURL("contains a backslash")
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ErrBadMediaURL("cannot be parsed")
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return ErrBadMediaURL("is not http or https")
+	}
+	if u.Hostname() == "" {
+		return ErrBadMediaURL("has no host")
+	}
+	if u.User != nil {
+		// Go keeps "u:p@" and sends it as basic auth; ffmpeg's own parser
+		// splits on '@' differently and can end up fetching another host
+		return ErrBadMediaURL("carries credentials")
+	}
+	// a fragment is never sent to the server, and yt-dlp URLs that carry one
+	// only confuse the range arithmetic
+	if u.Fragment != "" {
+		u.Fragment = ""
+		if u.String() == "" {
+			return ErrBadMediaURL("cannot be parsed")
+		}
+	}
+	return nil
+}
+
+// maxHeaderValue is the longest upstream header value this process will keep
+// from yt-dlp. Real ones (a Referer, a signed query, a session cookie) are far
+// below it; a hostile bag is not.
+const maxHeaderValue = 4096
+
+// SanitizeHeaderValue makes one header value safe to put on a request and safe
+// to paste into ffmpeg's -headers string, which is CRLF separated: a value
+// carrying a newline would otherwise inject a header of its own.
+func SanitizeHeaderValue(v string) string {
+	v = controlRE.ReplaceAllString(v, "")
+	if len(v) > maxHeaderValue {
+		v = v[:maxHeaderValue]
+	}
+	return v
+}
+
+// validHeaderName reports whether k is an RFC 7230 token, so a hostile map
+// cannot smuggle a separator into a header name.
+func validHeaderName(k string) bool {
+	if k == "" || len(k) > 64 {
+		return false
+	}
+	for i := 0; i < len(k); i++ {
+		c := k[i]
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+		case strings.IndexByte("!#$%&'*+-.^_`|~", c) >= 0:
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// headerSet copies an upstream header bag onto a request with each value made
+// safe, skipping names ffmpeg and net/http would misread.
+func headerSet(dst http.Header, src map[string]string) {
+	for k, v := range src {
+		if !validHeaderName(k) {
+			continue
+		}
+		switch strings.ToLower(k) {
+		case "accept-encoding", "range", "connection", "content-length", "host", "transfer-encoding":
+			continue
+		}
+		dst.Set(k, SanitizeHeaderValue(v))
+	}
+}
+
+// headerLines renders a header bag as the CRLF lines ffmpeg's -headers takes.
+// User-Agent and Accept-Encoding are left out: ffmpeg sets the first itself
+// and must not be told to stop decoding the second.
+func headerLines(src map[string]string) string {
+	var b strings.Builder
+	for _, k := range sortedHeaderNames(src) {
+		switch strings.ToLower(k) {
+		case "user-agent", "accept-encoding", "host", "content-length":
+			continue
+		}
+		b.WriteString(SanitizeHeaderValue(k))
+		b.WriteString(": ")
+		b.WriteString(SanitizeHeaderValue(src[k]))
+		b.WriteString("\r\n")
+	}
+	return b.String()
+}
+
+func sortedHeaderNames(src map[string]string) []string {
+	names := make([]string, 0, len(src))
+	for k := range src {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// SafeLogField is a log value with the line breaks and quoting taken out, so a
+// crafted Origin header cannot start a fake log line.
+func SafeLogField(v string) string {
+	v = controlRE.ReplaceAllString(v, " ")
+	if len(v) > 120 {
+		v = v[:120]
+	}
+	return strconv.Quote(v)
 }
 
 // normalizeBoardText makes one line of printable text.

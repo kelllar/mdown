@@ -282,6 +282,10 @@ func (j *Jobs) toDisk(ctx context.Context, link, title string, o DownloadOptions
 	if facts.HasVideo && facts.Height > j.cfg.MaxHeight {
 		return nil, ErrUnavailable("resolution above the cap")
 	}
+	// the metadata is the source's word; the container is not. A source can
+	// state 20 minutes in its JSON and hand over two hours of it, which also
+	// means the size estimate cannot be trusted, so the file is measured too.
+	// Duration is checked first because exceeding it is the likelier of the two.
 	if facts.Duration > float64(j.cfg.MaxDuration+5) {
 		return nil, ErrTooLong(j.cfg.MaxDuration)
 	}
@@ -453,6 +457,18 @@ func removeTunnelFiles(t *Tunnel) {
 	if _, path, _ := t.snapshot(); path != "" {
 		_ = os.RemoveAll(filepath.Dir(path))
 	}
+}
+
+// tunnelStale is how old a tunnel directory may be and still be served. The
+// sweeper deletes finished tunnels, but a directory left behind by a crash or
+// a killed fallback would otherwise be servable forever through a token that
+// is no longer in the table.
+func (j *Jobs) tunnelStale(path string) bool {
+	st, err := os.Stat(filepath.Dir(path))
+	if err != nil {
+		return true
+	}
+	return time.Since(st.ModTime()) > 2*time.Duration(j.cfg.JobTTL)*time.Second
 }
 
 func (j *Jobs) Stats() map[string]any {

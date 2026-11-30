@@ -13,14 +13,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      # the suite runs in the image the service ships in, so a missing
+      # ca-certificates or a CGO-only build is caught here and not on the VPS
+      - name: Vet, gosec and test in the build image
+        run: docker build -f api/Dockerfile --target test -t mdown-api-test .
+      - name: Static analysis
+        uses: securego/gosec@master
         with:
-          go-version-file: api/go.mod
-      - name: Vet and test
-        working-directory: api
-        run: |
-          go vet ./...
-          go test -race -count=1 ./...
+          args: -quiet ./api/...
 
   web:
     runs-on: ubuntu-latest

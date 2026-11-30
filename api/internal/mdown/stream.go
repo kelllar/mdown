@@ -38,12 +38,7 @@ type source struct {
 
 func newSource(in Input, chunk int64, parallel int) *source {
 	h := http.Header{}
-	for k, v := range in.Headers {
-		if strings.EqualFold(k, "Accept-Encoding") || strings.EqualFold(k, "Range") {
-			continue
-		}
-		h.Set(k, HeaderSafe(v))
-	}
+	headerSet(h, in.Headers)
 	if c := cookieHeader(in.Cookies); c != "" {
 		h.Set("Cookie", c)
 	}
@@ -83,6 +78,9 @@ func cookieHeader(raw string) string {
 }
 
 func (s *source) request(ctx context.Context, start, end int64) (*http.Response, error) {
+	if err := ValidateMediaURL(s.url); err != nil {
+		return nil, err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.url, nil)
 	if err != nil {
 		return nil, err
@@ -535,6 +533,72 @@ func (c *capReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
+// capWriter stops a stream the moment it passes the cap: io.CopyBuffer asks
+// for 256 KB and then writes all of it, so the reader form above only notices
+// one buffer late. Neither is a complete defence against a source that
+// inflates after the head is out; both keep the failure close to the cap
+// instead of letting it run to the disk size.
+type capWriter struct {
+	w    io.Writer
+	left int64
+}
+
+func (c *capWriter) Write(p []byte) (int, error) {
+	if c.left <= 0 {
+		return 0, ErrContentTooLarge()
+	}
+	if int64(len(p)) > c.left {
+		n, err := c.w.Write(p[:c.left])
+		if err != nil {
+			return n, err
+		}
+		c.left = 0
+		return n, ErrContentTooLarge()
+	}
+	n, err := c.w.Write(p)
+	c.left -= int64(n)
+	return n, err
+}
+
+// spoolBytes is how much of an unknown-length stream is staged in memory
+// before the response head goes out. kind "ffmpeg" cannot be length-capped
+// while it runs: it writes to a pipe, so it would outrun MaxOutputBytes until
+// the file is complete and the cap only shows up after bytes have already been
+// sent. Staging the first chunk lets the handler measure it, kill the process
+// and fall back to a disk job that --max-filesize caps properly.
+//
+// The cap is also enforced while the rest flows (capWriter), so an inflated
+// body is stopped within one 256 KB read of the limit instead of never.
+//
+// A source that inflates past the cap after the head is out is still a
+// truncation, not an error: the client has a 200 already.
+const spoolBytes = 8 * MB
+
+// spool is the staging buffer behind spoolBytes. It never grows past limit:
+// the first byte beyond it ends the copy with errSpoolFull, which is how the
+// caller learns the run is too big to try streaming.
+type spool struct {
+	buf   bytes.Buffer
+	limit int64
+	over  bool
+}
+
+var errSpoolFull = errors.New("spool full")
+
+func (s *spool) Write(p []byte) (int, error) {
+	room := s.limit - int64(s.buf.Len())
+	if room <= 0 {
+		s.over = true
+		return 0, errSpoolFull
+	}
+	if int64(len(p)) > room {
+		n, _ := s.buf.Write(p[:room])
+		s.over = true
+		return n, errSpoolFull
+	}
+	return s.buf.Write(p)
+}
+
 // ffmpeg runs the plan's muxer or encoder and pipes its output to w.
 func (st *streamer) ffmpeg(ctx context.Context, p *Plan, w io.Writer, head headerFunc) (int64, error) {
 	n, err := st.ffmpegOnce(ctx, p, p.Args, len(p.Inputs), w, head)
@@ -557,6 +621,11 @@ func (st *streamer) ffmpegOnce(ctx context.Context, p *Plan, args []string, inpu
 	}()
 	for i := 0; i < inputs; i++ {
 		in := p.Inputs[i]
+		// the URLs came out of yt-dlp, not from the visitor: re-shape them here
+		// or ffmpeg's own parser gets the last word on what to fetch
+		if err := ValidateMediaURL(in.URL); err != nil {
+			return 0, &errBeforeFirstByte{err}
+		}
 		if in.Direct {
 			src := newSource(in, st.cfg.StreamChunk, st.cfg.StreamParallel)
 			u, done := st.feed.add(src)
@@ -565,21 +634,13 @@ func (st *streamer) ffmpegOnce(ctx context.Context, p *Plan, args []string, inpu
 			continue
 		}
 		// HLS: ffmpeg reads the playlist and its segments itself
-		if _, err := ValidateURL(in.URL, true); err != nil {
-			return 0, &errBeforeFirstByte{err}
-		}
 		var hdr strings.Builder
-		for k, v := range in.Headers {
-			if strings.EqualFold(k, "User-Agent") || strings.EqualFold(k, "Accept-Encoding") {
-				continue
-			}
-			hdr.WriteString(HeaderSafe(k) + ": " + HeaderSafe(v) + "\r\n")
-		}
+		hdr.WriteString(headerLines(in.Headers))
 		if c := cookieHeader(in.Cookies); c != "" {
 			hdr.WriteString("Cookie: " + c + "\r\n")
 		}
 		if ua := in.Headers["User-Agent"]; ua != "" {
-			argv = append(argv, "-user_agent", HeaderSafe(ua))
+			argv = append(argv, "-user_agent", SanitizeHeaderValue(ua))
 		}
 		if hdr.Len() > 0 {
 			argv = append(argv, "-headers", hdr.String())
@@ -607,7 +668,9 @@ func (st *streamer) ffmpegOnce(ctx context.Context, p *Plan, args []string, inpu
 	}
 	stop := make(chan struct{})
 	defer close(stop)
+	gone := make(chan struct{})
 	go func() {
+		defer close(gone)
 		select {
 		case <-ctx.Done():
 			killGroup(cmd)
@@ -615,30 +678,48 @@ func (st *streamer) ffmpegOnce(ctx context.Context, p *Plan, args []string, inpu
 		}
 	}()
 
-	first := make([]byte, 64*1024)
-	n, rerr := io.ReadAtLeast(out, first, 1)
-	if n == 0 {
+	// stage the first chunk, then decide whether this run can be streamed at
+	// all: a run that is already over the cap is killed before the head goes
+	// out, so the caller can fall back to the disk path instead of handing the
+	// client a 200 and a truncated file
+	stage := &spool{limit: spoolBytes}
+	_, spoolErr := io.Copy(stage, out)
+	n := int64(stage.buf.Len())
+	full := errors.Is(spoolErr, errSpoolFull)
+	if n == 0 || (!full && spoolErr != nil) {
 		killGroup(cmd)
 		_ = cmd.Wait()
 		msg := strings.TrimSpace(stderr.buf.String())
-		if rerr == nil {
-			rerr = errors.New("no output")
+		if spoolErr == nil {
+			spoolErr = errors.New("no output")
 		}
 		if msg != "" {
-			rerr = fmt.Errorf("ffmpeg: %s", lastLine(msg))
+			spoolErr = fmt.Errorf("ffmpeg: %s", lastLine(msg))
 		}
-		return 0, &errBeforeFirstByte{rerr}
+		return 0, &errBeforeFirstByte{spoolErr}
 	}
-	head(http.StatusOK, -1, "")
-	written := int64(0)
-	if _, err := w.Write(first[:n]); err != nil {
+	if n > st.cfg.MaxOutputBytes {
 		killGroup(cmd)
 		_ = cmd.Wait()
-		return 0, err
+		return 0, &errBeforeFirstByte{ErrContentTooLarge()}
 	}
-	written += int64(n)
-	copied, cerr := relay(w, &capReader{r: out, left: st.cfg.MaxOutputBytes - written})
-	written += copied
+	// the process is still running here: everything staged goes out, then the
+	// rest follows straight from the pipe, capped
+	head(http.StatusOK, -1, "")
+	if _, err := w.Write(stage.buf.Bytes()); err != nil {
+		killGroup(cmd)
+		return n, err
+	}
+	left := st.cfg.MaxOutputBytes - n
+	if !full {
+		// the process already ended inside the spool window
+		if werr := cmd.Wait(); werr != nil {
+			return n, fmt.Errorf("ffmpeg ended badly: %s", lastLine(stderr.buf.String()))
+		}
+		return n, nil
+	}
+	copied, cerr := relay(&capWriter{w: w, left: left}, out)
+	written := n + copied
 	if cerr != nil {
 		killGroup(cmd)
 		_ = cmd.Wait()

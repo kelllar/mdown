@@ -13,6 +13,8 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
+	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -168,11 +170,68 @@ func (p *egressProxy) forward(w http.ResponseWriter, r *http.Request) {
 	}
 	defer res.Body.Close()
 	stripHop(res.Header)
+	// Plain HTTP through the egress proxy is never rewritten to a resolved
+	// loopback address, so a redirect can still point at an internal host. The
+	// client is about to send a new absolute URI, but this helper reads it and
+	// decides now, so yt-dlp and ffmpeg cannot be walked into 127.0.0.1.
+	if loc := res.Header.Get("Location"); loc != "" {
+		if ok := p.locationAllowed(out.URL, loc); !ok {
+			res.StatusCode = http.StatusBadGateway
+			res.Status = "502 Bad Gateway"
+			res.Header.Del("Location")
+		}
+	}
 	for k, v := range res.Header {
 		w.Header()[k] = v
 	}
 	w.WriteHeader(res.StatusCode)
 	_, _ = io.Copy(w, res.Body)
+}
+
+// locationAllowed resolves a redirect target the way it will be dialled: by
+// this process, from the same address space. A name that resolves only to
+// private addresses is refused here, before the client follows it. An https
+// target is always allowed: it goes through CONNECT, whose dialer already
+// refuses a private connect address.
+func (p *egressProxy) locationAllowed(base *url.URL, location string) bool {
+	u, err := base.Parse(location)
+	if err != nil {
+		return false
+	}
+	if u.Scheme != "http" {
+		return u.Scheme == "https"
+	}
+	if !allowedPort(hostportOf(u)) {
+		return false
+	}
+	host := strings.Trim(u.Hostname(), "[]")
+	if addr, err := netip.ParseAddr(host); err == nil {
+		return !isBlockedAddr(addr)
+	}
+	// a name that is an address spelling ("127.1", "2130706433") is one to
+	// this process only after a lookup; both are checked, since the dialer
+	// would refuse either way
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	addrs, err := Resolver(ctx, host)
+	if err != nil || len(addrs) == 0 {
+		// fail open: the fetch will fail on its own, and for plain http the
+		// proxy's dialer still checks the address it actually connects to
+		return true
+	}
+	for _, a := range addrs {
+		if IsBlockedIP(a) {
+			return false
+		}
+	}
+	return true
+}
+
+func hostportOf(u *url.URL) string {
+	if u.Port() != "" {
+		return u.Host
+	}
+	return net.JoinHostPort(u.Hostname(), "80")
 }
 
 // start serves the proxy on a random loopback port for the life of the

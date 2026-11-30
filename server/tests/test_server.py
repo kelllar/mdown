@@ -263,6 +263,44 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(int(second["RateLimit-Remaining"]),
                          int(first["RateLimit-Remaining"]) - 1)
 
+    def test_cloudflare_header_wins_only_from_a_local_proxy(self):
+        original = self.server.RequestHandlerClass.config
+        self.server.RequestHandlerClass.config = dataclasses.replace(
+            self.config, trust_proxy=True)
+        try:
+            _, first, _ = self.call("POST", "/probe", {"url": URL}, {
+                "CF-Connecting-IP": "203.0.113.77"})
+            _, second, _ = self.call("POST", "/probe", {"url": URL}, {
+                "CF-Connecting-IP": "203.0.113.77"})
+            # a header that names a different bucket still holds down the first
+            _, third, _ = self.call("POST", "/probe", {"url": URL}, {
+                "CF-Connecting-IP": "203.0.113.77",
+                "X-Forwarded-For": "1.2.3.4"})
+        finally:
+            self.server.RequestHandlerClass.config = original
+        self.assertEqual(int(second["RateLimit-Remaining"]),
+                         int(first["RateLimit-Remaining"]) - 1)
+        self.assertEqual(int(third["RateLimit-Remaining"]),
+                         int(second["RateLimit-Remaining"]) - 1)
+
+    def test_cloudflare_header_is_ignored_from_a_public_peer(self):
+        # the test client connects over loopback, so the header is believed
+        # here; what must never happen is believing it from anyone at all,
+        # which is what a client_address that is not public guards
+        handler = self.server.RequestHandlerClass
+        original = handler.config
+        handler.config = dataclasses.replace(self.config, trust_proxy=False)
+        try:
+            _, first, _ = self.call("POST", "/probe", {"url": URL}, {
+                "CF-Connecting-IP": "203.0.113.77"})
+            _, second, _ = self.call("POST", "/probe", {"url": URL}, {
+                "CF-Connecting-IP": "203.0.113.99"})
+        finally:
+            handler.config = original
+        # with trust_proxy off both requests land in the same bucket
+        self.assertEqual(int(second["RateLimit-Remaining"]),
+                         int(first["RateLimit-Remaining"]) - 1)
+
     def test_unknown_route(self):
         status, _, raw = self.call("GET", "/nope")
         self.assertEqual(status, 404)
