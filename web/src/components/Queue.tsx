@@ -125,6 +125,17 @@ function MusicLine({ item }: { item: QueueItem }) {
   }
   // said once, quietly, so a tap on "find key and bpm" never just vanishes
   if (m?.state === "none") return <div className="q-music">no clear key or beat</div>;
+  // a reading that never ran is not a song without a key: on a phone this is
+  // usually memory, and the row says so and offers the tap again
+  if (m?.state === "failed") {
+    return (
+      <div className="q-music">
+        <button type="button" className="q-music-ask" onClick={() => void analyzeMusic(item)}>
+          couldn't read this one · try again
+        </button>
+      </div>
+    );
+  }
   if (!canAnalyzeMusic(item)) return null;
   return (
     <div className="q-music">

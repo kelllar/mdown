@@ -63,12 +63,36 @@ async function decode(data: ArrayBuffer): Promise<AudioBuffer | null> {
   return null;
 }
 
-/** null when the file cannot be decoded here or holds no music to read */
+/** the whole file has to fit in one float32 per channel per sample while it is
+ *  decoded, so the length — not the byte size — is what a phone runs out of */
+const MAX_SECONDS = 20 * 60;
+const MAX_BYTES = 120 * 1024 * 1024;
+
+export type AnalyzeOutcome =
+  | { kind: "ok"; result: MusicResult }
+  | { kind: "absent" }   // decoded, and held no clear key or beat
+  | { kind: "failed" };  // could not be read here: no worker, no decoder, too big
+
+/** null keeps its old meaning for callers that only care about "a reading or
+ *  nothing"; analyzeOutcome is the one that can tell the two apart */
 export async function analyzeBlob(blob: Blob): Promise<MusicResult | null> {
+  const out = await analyzeOutcome(blob);
+  return out.kind === "ok" ? out.result : null;
+}
+
+export async function analyzeOutcome(blob: Blob): Promise<AnalyzeOutcome> {
+  // refused before a byte is copied: a 90 MB, two-hour file would decode to
+  // well over a gigabyte of floats, which is the tab gone on a phone
+  if (blob.size > MAX_BYTES) return { kind: "failed" };
   const w = getWorker();
-  if (!w) return null;
+  if (!w) return { kind: "failed" };
   let buffer = await decode(await blob.arrayBuffer());
-  if (!buffer || buffer.duration < 8) return null;
+  if (!buffer) return { kind: "failed" };
+  if (buffer.duration > MAX_SECONDS) {
+    buffer = null as unknown as AudioBuffer;
+    return { kind: "failed" };
+  }
+  if (buffer.duration < 8) return { kind: "absent" };
   // only the analysed span goes to the worker, already mono and at about
   // 11025 Hz: a few MB at most, whatever the file's length and channels
   const channels: Float32Array[] = [];
@@ -77,8 +101,9 @@ export async function analyzeBlob(blob: Blob): Promise<MusicResult | null> {
   channels.length = 0;
   buffer = null; // the decoded file can go before the worker is done
   const id = ++seq;
-  return new Promise((resolve) => {
+  const result = await new Promise<MusicResult | null>((resolve) => {
     waiting.set(id, resolve);
     w.postMessage({ id, x, sr }, [x.buffer]);
   });
+  return result ? { kind: "ok", result } : { kind: "absent" };
 }

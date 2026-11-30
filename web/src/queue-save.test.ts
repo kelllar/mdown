@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { hasUserGesture, planSaveAll } from "./queue";
+import { fitsAnalysis, hasUserGesture, MUSIC_LIMITS, planSaveAll } from "./queue";
 
 test("planSaveAll: desktop staggers, phone shares or saves the first", () => {
   expect(planSaveAll(0, true, true)).toBe("none");
@@ -12,4 +12,30 @@ test("hasUserGesture: missing API counts as active", () => {
   expect(hasUserGesture(undefined)).toBe(true);
   expect(hasUserGesture({ isActive: true })).toBe(true);
   expect(hasUserGesture({ isActive: false })).toBe(false);
+});
+
+/* The key-finder ceiling. These are the numbers that decide whether a phone
+   survives a download, so they are pinned rather than left to a comment. */
+test("fitsAnalysis: the byte ceiling alone cannot express the memory cost", () => {
+  const { maxBytes, maxSeconds } = MUSIC_LIMITS;
+  // a two-hour MP3 fits the byte budget and would still decode to ~2 GB
+  expect(fitsAnalysis(60 * 1024 * 1024, 2 * 60 * 60)).toBe(false);
+  // ten minutes of anything is fine
+  expect(fitsAnalysis(60 * 1024 * 1024, 10 * 60)).toBe(true);
+  // over on bytes alone
+  expect(fitsAnalysis(maxBytes + 1, 30)).toBe(false);
+  // exactly at both ceilings is still allowed
+  expect(fitsAnalysis(maxBytes, maxSeconds)).toBe(true);
+});
+
+test("fitsAnalysis: an unknown duration cannot vouch for the file", () => {
+  // a streamed download has no probe, so duration stays 0; the byte ceiling
+  // is the only thing standing between it and the decoder
+  expect(fitsAnalysis(10 * 1024 * 1024, 0)).toBe(true);
+  expect(fitsAnalysis(500 * 1024 * 1024, 0)).toBe(false);
+});
+
+test("MUSIC_BUDGET_MS is bounded: a stuck reading must not hold the queue", () => {
+  expect(MUSIC_LIMITS.budgetMs).toBeGreaterThan(0);
+  expect(MUSIC_LIMITS.budgetMs).toBeLessThanOrEqual(60000);
 });

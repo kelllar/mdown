@@ -69,7 +69,11 @@ export interface QueueItem {
 }
 
 export interface MusicInfo {
-  state: "busy" | "done" | "none";
+  /** "none" is a real reading: the audio was analysed and held no clear key or
+   *  beat. "failed" is the other thing: it could not be read here at all (no
+   *  worker, no decoder, ran out of memory, took too long). Saying "none" for
+   *  both made a phone without the memory look like a song without a key. */
+  state: "busy" | "done" | "none" | "failed";
   key?: string;
   camelot?: string;
   bpm?: number;
@@ -707,21 +711,59 @@ async function downloadTunnel(item: QueueItem, url: string, filename: string): P
 /* ------------------------------------------------------------------ */
 
 const AUDIO_EXT = /\.(mp3|m4a|aac|opus|ogg|oga|wav|flac|weba)$/i;
-/** decoding is held to files a phone can decode without trouble */
-const MUSIC_MAX_BYTES = 120 * 1024 * 1024;
+/** The sample budget, not a byte budget. What costs the tab is the decoded
+ *  buffer: decodeAudioData hands back one float32 per channel per sample, so
+ *  ten minutes of stereo at 44.1 kHz is already about 210 MB in memory, and a
+ *  file with no stated length could be two hours. Bytes cannot express that —
+ *  120 MB is a ten-minute WAV and a two-hour MP3 at once — so the ceiling is
+ *  stated in samples and checked against the decoded buffer. */
 const MUSIC_MAX_SECONDS = 20 * 60;
+/** decoding a compressed original still costs peak memory while it is open */
+const MUSIC_MAX_BYTES = 120 * 1024 * 1024;
+/** how long one reading may take. The analysis itself is a few seconds of
+ *  arithmetic over a 30 s excerpt; anything near this is a file, a decoder or
+ *  a worker that is not coming back. */
+const MUSIC_BUDGET_MS = 30000;
 
 function looksLikeAudio(item: QueueItem, blob: Blob): boolean {
   return item.mode === "audio" || blob.type.startsWith("audio/") || AUDIO_EXT.test(item.filename);
 }
 
+/** the reading below is only trustworthy when the file can be held whole */
 export function canAnalyzeMusic(item: QueueItem): boolean {
-  return !!item.blob && item.mode !== "mute" && item.blob.size <= MUSIC_MAX_BYTES && !(item.duration > MUSIC_MAX_SECONDS);
+  return !!item.blob && item.mode !== "mute" && fitsAnalysis(item.blob.size, item.duration);
 }
+
+/** The one place the ceiling is stated. Bytes alone did not express it: 120 MB
+ *  is a ten-minute WAV and a two-hour MP3 at once, and it was the two-hour MP3
+ *  that filled a phone's memory. */
+export function fitsAnalysis(bytes: number, seconds: number): boolean {
+  if (bytes > MUSIC_MAX_BYTES) return false;
+  if (seconds > MUSIC_MAX_SECONDS) return false;
+  return true;
+}
+
+export const MUSIC_LIMITS = { maxBytes: MUSIC_MAX_BYTES, maxSeconds: MUSIC_MAX_SECONDS, budgetMs: MUSIC_BUDGET_MS } as const;
 
 /* one file at a time: each decode holds the whole file and its samples in
    memory, and a batch of songs finishing together would hold them all at once */
 let musicTurn: Promise<unknown> = Promise.resolve();
+
+/** A reading that never answers used to hold this queue forever, and every
+ *  file after it sat on "reading key and bpm" for the rest of the session.
+ *  A worker that dies in a way onerror does not report, or a decode that
+ *  blocks on a pathological file, both end up here. */
+async function withTimeout<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms);
+  });
+  try {
+    return await Promise.race([work, expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export async function analyzeMusic(item: QueueItem): Promise<void> {
   const blob = item.blob;
@@ -731,9 +773,13 @@ export async function analyzeMusic(item: QueueItem): Promise<void> {
   bump();
   // removed, or downloaded again, while it waited: that reading is not wanted
   const stale = () => item.music !== mine || !getItem(item.id);
-  const turn = musicTurn.then((): Promise<MusicInfo> | MusicInfo => (stale() ? { state: "none" } : readMusic(blob)));
+  // the timeout is inside the queue, so a turn always ends and the next file
+  // gets its own; a timeout is a failure to read, never "no clear key"
+  const turn = musicTurn.then((): Promise<MusicInfo> | MusicInfo =>
+    stale() ? { state: "none" } : withTimeout(readMusic(blob), MUSIC_BUDGET_MS, { state: "failed" }),
+  );
   musicTurn = turn.catch(() => {});
-  const info = await turn.catch((): MusicInfo => ({ state: "none" }));
+  const info = await turn.catch((): MusicInfo => ({ state: "failed" }));
   if (stale()) return;
   item.music = info;
   bump();
@@ -742,26 +788,30 @@ export async function analyzeMusic(item: QueueItem): Promise<void> {
 async function readMusic(blob: Blob): Promise<MusicInfo> {
   let info: MusicInfo = { state: "none" };
   try {
-    const { analyzeBlob } = await import("./music/analyze");
+    const { analyzeOutcome } = await import("./music/analyze");
     const { keyName, camelot } = await import("./music/engine");
-    const r = await analyzeBlob(blob);
-    if (r) {
-      info = { state: "done" };
-      // weak readings are left out rather than shown as fact: without a
-      // steady beat (speech, a vlog) the key must fit far better to count
-      const beat = r.bpm > 0 && r.bpmConfidence > 0.15;
-      if (r.keyStrength >= 0.55 && (beat || r.keyStrength >= 0.7)) {
-        info.key = keyName(r.tonic, r.minor);
-        info.camelot = camelot(r.tonic, r.minor);
-      }
-      if (beat) {
-        info.bpm = Math.round(r.bpm);
-        info.alt = Math.round(r.bpm >= 110 ? r.bpm / 2 : r.bpm * 2);
-      }
-      if (!info.key && !info.bpm) info = { state: "none" };
+    const out = await analyzeOutcome(blob);
+    // could not be read here at all (no worker, no decoder, too long, no
+    // memory). That is not the same as analysing it and finding nothing, and
+    // a phone must not be told its song has no key when the work never ran.
+    if (out.kind === "failed") return { state: "failed" };
+    if (out.kind === "absent") return { state: "none" };
+    const r = out.result;
+    info = { state: "done" };
+    // weak readings are left out rather than shown as fact: without a
+    // steady beat (speech, a vlog) the key must fit far better to count
+    const beat = r.bpm > 0 && r.bpmConfidence > 0.15;
+    if (r.keyStrength >= 0.55 && (beat || r.keyStrength >= 0.7)) {
+      info.key = keyName(r.tonic, r.minor);
+      info.camelot = camelot(r.tonic, r.minor);
     }
+    if (beat) {
+      info.bpm = Math.round(r.bpm);
+      info.alt = Math.round(r.bpm >= 110 ? r.bpm / 2 : r.bpm * 2);
+    }
+    if (!info.key && !info.bpm) info = { state: "none" };
   } catch {
-    info = { state: "none" };
+    info = { state: "failed" };
   }
   return info;
 }
