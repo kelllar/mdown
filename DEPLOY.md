@@ -412,6 +412,34 @@ a merge. Raise `MDOWN_MAX_CONCURRENT` only after watching `htop` and
 
 ---
 
+## Security notes (what protects what)
+
+Five layers, in the order a hostile link meets them. Each one is small on
+purpose; none is load-bearing for the others.
+
+1. **The URL from the visitor** is parsed and normalised (`ValidateURL`):
+   http(s) only, no credentials in the URL, no control characters, host must
+   resolve, every resolved address must be public, port must be 80 or 443.
+2. **Every address the API connects to** goes through one `net.Dialer` whose
+   `Control` hook re-checks the address at connect time. That closes DNS
+   rebinding for this process: a name that changes between the lookup and the
+   connect is caught, not trusted.
+3. **The subprocesses never touch the network directly.** yt-dlp and ffmpeg
+   are pointed at a loopback HTTP proxy (`egress.go`) that dials with the same
+   guarded dialer. Plain-http redirects are checked before the client follows
+   them, and subtly-hostile URLs (a backslash, credentials, whitespace) are
+   rejected before they reach a tool whose own parser disagrees with Go's.
+   Fails closed: if the proxy cannot start, the tools cannot fetch at all.
+4. **Upstream header bags** from yt-dlp are rebuilt rather than forwarded: a
+   header value is stripped of CR/LF before it is pasted into ffmpeg's
+   `-headers`, so a source cannot inject a header of its own.
+5. **The systemd unit** is the backstop: read-only `/usr` and `/etc`, no
+   capabilities, a strict syscall filter, an exec allow-list, and 1.5 GB of
+   memory above a 384 MiB soft limit.
+
+The pieces worth reading: `api/internal/mdown/security.go`,
+`api/internal/mdown/egress.go`, and the hardening tests beside them.
+
 ## Known limits
 
 - **Turnstile is optional and off by default.** Set `MDOWN_TURNSTILE_SITEKEY`
@@ -423,7 +451,16 @@ a merge. Raise `MDOWN_MAX_CONCURRENT` only after watching `htop` and
   to yt-dlp. Not configured.
 - **Job state is in memory**, so a restart loses in-flight jobs. Finished files
   are swept from disk regardless.
+- **Job state is in memory**, so a restart loses in-flight jobs. Finished files
+  are swept from disk regardless.
+- **Nothing is rate-limited by bytes, only by requests.** Forty lazy 4K
+  downloads a minute are allowed; a determined caller can hold the two stream
+  slots with slow clients. `MDOWN_MAX_QUEUE` and `MDOWN_DAILY_JOBS` are the
+  ceilings that keep it bounded rather than fast.
 - **Rebinding is mitigated, not eliminated** — see the note at the top of
-  `server/mdown_api/security.py`.
+  `api/internal/mdown/security.go`. The gap is an upstream that resolves to a
+  public address and then redirects to a private one on a *TLS* hop: the
+  CONNECT dialer refuses a private address, and the check happens on the name,
+  so the two can only disagree through a rebind inside the handshake window.
 - **A cheap VPS can disappear.** Keep the provider account in good standing and
   read `NEXT.md` if the box ever stops answering.

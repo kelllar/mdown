@@ -33,6 +33,16 @@ api/deploy/deploy.sh <vps-ip> smoke     # real downloads against it
 api/deploy/deploy.sh <vps-ip> switch    # make it live (rollback: ... rollback)
 ```
 
+The same tests run in a container, which is what CI builds:
+
+```sh
+docker build -f api/Dockerfile --target test -t mdown-api-test .   # vet + race + suite
+docker build -f api/Dockerfile -t mdown-api .                     # the runtime image
+docker run --rm -p 9000:9000 mdown-api                            # serve it locally
+```
+
+What protects what is set out in DEPLOY.md under "Security notes".
+
 The rest of this file describes the original Python and plain-JavaScript version.
 
 ## run it
