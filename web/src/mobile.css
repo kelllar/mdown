@@ -404,7 +404,13 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
    ============================================================ */
 /* a list you scan, not a grid you cross: the panel is only as wide as three
    columns of names need, and the rows sit close */
-.sources-panel { max-height: none; overflow: visible; width: min(420px, calc(100vw - 32px)); }
+.sources-panel {
+  max-height: none; overflow: visible;
+  /* 420px was wider than the gap between the window edge and the centred
+     button on a 1280 screen: the panel clipped the viewport. It now shrinks
+     to fit, and clears the right-hand buttons so it never sits under them. */
+  width: min(420px, calc(100vw - 32px), calc(50vw - 8px));
+}
 .sources-panel .sources-head { padding: 10px 12px 9px; }
 .sources-panel .source-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px 2px; padding: 5px; }
 .sources-panel .source-chip { min-height: 30px; gap: 7px; padding: 0 7px; font-size: var(--fs-2); border-radius: 7px; }
@@ -412,6 +418,11 @@ button, .mbar-item, .icon-btn, .mode, .seg button, .source-chip, .tool-card {
 .sources-panel .source-mark svg { width: 11px; height: 11px; }
 .sources-panel .sources-note { padding: 3px 12px 8px; }
 .sources-panel .sources-more { padding: 8px 12px; }
+/* a short window (a laptop in landscape, a split screen) cannot fit the whole
+   list: scrolling it beats running off the bottom edge */
+@media (max-height: 700px) {
+  .sources-panel { max-height: calc(100vh - 120px); overflow-y: auto; overscroll-behavior: contain; }
+}
 @media (max-width: 720px), (hover: none) and (max-height: 520px) {
   .sources-panel {
     max-height: none; overflow: visible; width: auto;

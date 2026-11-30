@@ -151,16 +151,28 @@ function Sources() {
   const panelRef = useRef<HTMLDivElement>(null);
   const open = usePanelDismiss("sources", wrap);
   const { mounted, closing } = useClosing(open, 220);
-  // centred under its own button by the stylesheet; no measuring needed
+  // which corner the panel grows out of. The stylesheet centres it under the
+  // button, so on a desk near the left edge it should scale from the left and
+  // near the right edge from the right: a popover that grows from the far
+  // corner reads as coming from somewhere else. Measured once per open, never
+  // on scroll, and the centred default stands if the button is missing.
+  const [align, setAlign] = useState<"left" | "center" | "right">("center");
   useEffect(() => {
-    if (open) void loadMarks();
+    if (!open) return;
+    void loadMarks();
+    const rect = button.current?.getBoundingClientRect();
+    if (!rect) return;
+    const margin = 48;
+    if (rect.left < margin) setAlign("left");
+    else if (window.innerWidth - rect.right < margin) setAlign("right");
+    else setAlign("center");
   }, [open]);
   const services = useStore(instanceStore, (s) => s.info?.services);
   const all = new Set(Object.keys(SOURCES));
   (services || []).forEach((name) => typeof name === "string" && name && !REFUSED.has(name.toLowerCase()) && all.add(name));
   const shown = FEATURED.filter((id) => all.has(id));
   return (
-    <div className="sources-wrap" id="sources-wrap" ref={wrap}>
+    <div className="sources-wrap" id="sources-wrap" ref={wrap} data-align={align}>
       <button type="button" ref={button} className={cx("sources-toggle", open && "is-open")} id="open-sources"
         aria-expanded={open} aria-controls={mounted ? "sources-panel" : undefined} aria-label="sources" title="sources"
         onClick={() => togglePanel("sources")}>

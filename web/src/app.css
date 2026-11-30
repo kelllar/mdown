@@ -1839,9 +1839,13 @@ body[data-view="clean"] .nav-download,
   position: absolute; z-index: var(--z-sheet); top: calc(100% + 8px); left: 50%;
   transform: translateX(-50%);
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; text-align: left;
-  transform-origin: top center;
+  /* grow out of the edge nearest the button that opened it, the way a popover
+     reads as belonging to its trigger rather than to the page */
+  transform-origin: var(--sources-origin, top center);
   animation: sources-in 240ms var(--ease-out) both;
 }
+.sources-wrap[data-align="left"] { --sources-origin: top left; }
+.sources-wrap[data-align="right"] { --sources-origin: top right; }
 .sources-panel.is-closing { animation: sources-out 150ms var(--ease-in) both; }
 @keyframes sources-in {
   0%   { opacity: 0; transform: translate(-50%, -7px) scale(0.975); }
@@ -1852,6 +1856,7 @@ body[data-view="clean"] .nav-download,
   from { opacity: 1; transform: translate(-50%, 0) scale(1); }
   to   { opacity: 0; transform: translate(-50%, -10px) scale(0.9); }
 }
+
 
 /* the head is what makes it a surface rather than a list of links */
 .sources-head { display: flex; align-items: center; gap: 8px; margin: 0 0 9px; }
@@ -2269,8 +2274,10 @@ body[data-view="clean"] .nav-download,
 .badge.is-warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
 
 .tag { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--stroke); font-size: var(--fs-3); }
-.tag-key { flex: none; width: 120px; color: var(--text-3); font-family: var(--mono); font-size: var(--fs-1); }
-.tag-value { color: var(--text-2); overflow-wrap: anywhere; }
+/* a fixed 120px clipped a long tag name against its value, and measured
+   nothing on a desktop column wide enough for the name to be longer */
+.tag-key { flex: 0 0 clamp(72px, 22%, 160px); color: var(--text-3); font-family: var(--mono); font-size: var(--fs-1); overflow-wrap: anywhere; }
+.tag-value { flex: 1; min-width: 0; color: var(--text-2); overflow-wrap: anywhere; }
 
 .tool-outputs { display: flex; flex-direction: column; gap: 6px; }
 .out-row {
