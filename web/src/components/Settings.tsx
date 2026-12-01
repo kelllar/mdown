@@ -113,7 +113,7 @@ function InstancePane() {
   const base = normalizeInstance(instance);
   const services = inst.info?.services || [];
   const cardState = inst.state === "ok" ? "ok" : inst.state === "checking" ? "checking" : inst.state === "empty" ? "empty" : inst.state === "unknown" ? "empty" : "bad";
-  const title = { ok: "Connected", checking: "Contacting instance…", empty: base ? "Not checked" : "Not connected", bad: "Can't reach this instance" }[cardState];
+  const title = { ok: "Connected", checking: "Contacting the server…", empty: base ? "Not checked" : "Not connected", bad: "Can't reach this server" }[cardState];
   return (
     <section className="pane is-active" data-pane="instance">
       <p className="pane-lede">Downloads happen on a server.</p>
@@ -139,7 +139,7 @@ function InstancePane() {
             <>
               <div><dt>server</dt><dd>{instanceHost()}</dd></div>
               <div><dt>services</dt><dd>{(services.length || "unknown") + " · up " + (inst.info?.startTime ? formatUptime(inst.info.startTime) : "unknown")}</dd></div>
-              {inst.info?.streaming && <div><dt>transfer</dt><dd>streams while it fetches</dd></div>}
+              {inst.info?.streaming && <div><dt>delivery</dt><dd>starts sending before it finishes</dd></div>}
             </>
           )}
         </dl>
@@ -153,7 +153,7 @@ function InstancePane() {
         <summary>API key</summary>
         <div className="field">
           <label className="field-label" htmlFor="api-key">Key <span className="optional">only if the server asks</span></label>
-          <input type="password" id="api-key" className="text-input" placeholder={apiKey ? "saved" : "paste instance api key"} spellCheck={false}
+          <input type="password" id="api-key" className="text-input" placeholder={apiKey ? "saved" : "paste server api key"} spellCheck={false}
             autoComplete="off" value={apiKey} onChange={(e) => setSetting("apiKey", e.target.value.trim())} />
           <p className="field-help">Stored in this browser. Sent with each download.</p>
         </div>

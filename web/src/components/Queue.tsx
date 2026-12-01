@@ -179,6 +179,9 @@ const Row = memo(function Row({ item }: { item: QueueItem; sig: string }) {
   const canShare = typeof navigator !== "undefined" && !!navigator.share;
   return (
     <div className={cx("qitem", Date.now() - item.fresh < 400 && "is-new")} data-status={item.status}
+      /* the API's reference code for this failure: kept out of the sentence so
+         the line stays plain, still there to quote when reporting it */
+      title={item.ref ? "ref " + item.ref : undefined}
       data-indeterminate={progress == null ? "true" : "false"} id={item.id}>
       <div className="q-icon" aria-hidden="true" hidden={!!item.thumb} dangerouslySetInnerHTML={{ __html: iconFor(item) }} />
       <div className="q-thumb" aria-hidden="true" hidden={!item.thumb}
@@ -261,7 +264,7 @@ function rowSig(item: QueueItem, v: number): string {
   if (item.status === "queued" || item.status === "working" || item.status === "downloading") return "live " + v;
   const m = item.music;
   return [
-    item.status, item.detail, item.error, item.filename, item.previewTitle, item.thumb, item.size, item.sourceUrl,
+    item.status, item.detail, item.error, item.ref, item.filename, item.previewTitle, item.thumb, item.size, item.sourceUrl,
     item.blob ? 1 : 0, item.alt?.url, item.altSearch, item.service, item.mode, item.host, item.duration,
     item.estimate?.bytes, item.estimate?.exact ? 1 : 0, reportable(item) ? 1 : 0,
     m?.state, m?.key, m?.camelot, m?.bpm, m?.alt,

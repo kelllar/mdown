@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { fitsAnalysis, hasUserGesture, MUSIC_LIMITS, planSaveAll } from "./queue";
+import { enqueue, fitsAnalysis, handleApiError, hasUserGesture, MUSIC_LIMITS, planSaveAll } from "./queue";
 
 test("planSaveAll: desktop staggers, phone shares or saves the first", () => {
   expect(planSaveAll(0, true, true)).toBe("none");
@@ -38,4 +38,20 @@ test("fitsAnalysis: an unknown duration cannot vouch for the file", () => {
 test("MUSIC_BUDGET_MS is bounded: a stuck reading must not hold the queue", () => {
   expect(MUSIC_LIMITS.budgetMs).toBeGreaterThan(0);
   expect(MUSIC_LIMITS.budgetMs).toBeLessThanOrEqual(60000);
+});
+
+/* Failure copy is what a person reads when a download did not work. It has to
+   name the server in plain words ("instance" is jargon) and the API's ref code
+   belongs in the row tooltip, not glued onto the sentence. */
+test("handleApiError: plain wording, ref kept out of the sentence", () => {
+  const item = enqueue("https://youtu.be/dQw4w9WgXcQ", "auto", { probe: false });
+  handleApiError(item, "api.content.too_long", { limit: 7200 }, "7f3a91");
+  expect(item.error).not.toMatch(/instance/i);
+  expect(item.error).not.toMatch(/ref/);
+  expect(item.ref).toBe("7f3a91");
+  expect(item.error).toBe("Longer than the 120-minute limit on this server.");
+
+  handleApiError(item, "api.url.unsupported", undefined, undefined);
+  expect(item.error).not.toMatch(/instance/i);
+  expect(item.error).toBe("This server doesn't handle that service.");
 });

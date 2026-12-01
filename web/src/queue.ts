@@ -541,14 +541,14 @@ async function runItem(item: QueueItem): Promise<void> {
   }
 }
 
-function handleApiError(item: QueueItem, code: string, context?: Record<string, unknown>, ref?: string): void {
+export function handleApiError(item: QueueItem, code: string, context?: Record<string, unknown>, ref?: string): void {
   let text = ERROR_TEXT[code] ||
-    (code ? code.replace(/^api\./, "").replace(/\./g, " ").replace(/^./, (c) => c.toUpperCase()) : "The instance returned an error.");
+    (code ? code.replace(/^api\./, "").replace(/\./g, " ").replace(/^./, (c) => c.toUpperCase()) : "The server gave an error we don't recognise.");
   if (context?.service && context.service !== item.service) text += " (" + String(context.service) + ")";
   if (context?.limit) {
     const seconds = Number(context.limit);
     if (/too_long/.test(code) && Number.isFinite(seconds) && seconds >= 60) {
-      text = "Longer than the " + Math.round(seconds / 60) + "-minute limit on this instance.";
+      text = "Longer than the " + Math.round(seconds / 60) + "-minute limit on this server.";
     } else text += " Limit: " + String(context.limit) + ".";
   }
   if (code === "api.content.video.unavailable") {
@@ -563,21 +563,21 @@ function handleApiError(item: QueueItem, code: string, context?: Record<string, 
     // a site mdown has no source for: say that, not "private or removed"
     if (!detectService(item.url)?.id) text = "No video found at this link. mdown may not support this site yet: see the sources list.";
   }
-  if (code === "api.instance.not_ready" && context?.reason === "disk") text = "This instance is out of disk space. Try again later.";
+  if (code === "api.instance.not_ready" && context?.reason === "disk") text = "This server is out of disk space. Try again later.";
   if (code === "api.rate_limit") {
     const reason = String(context?.reason || "");
-    if (reason === "daily_cap") text = "This instance has hit its daily download limit. Try again tomorrow.";
+    if (reason === "daily_cap") text = "This server has hit its daily download limit. Try again tomorrow.";
     else if (reason === "too_many_downloads") text = "That's a lot of downloads in a row. Give it a minute and retry.";
     else if (reason === "queue_full") text = "The queue is full right now. Try again in a moment.";
     else if (rateRemaining != null) text += " Remaining: " + rateRemaining + ".";
   }
-  /* the id goes on the row, not in the toast: it is for the person pasting it
-     into a message later, and a toast is gone before they can select it */
+  /* the id goes on the row as a tooltip, not in the sentence: it is for the
+     person pasting it into a message later, and the error line stays readable */
   item.ref = ref || "";
   item.alt = code === "api.content.drm" ? altFrom(context) : undefined;
   item.altSearch = code === "api.content.drm" && !item.alt ? youtubeSearchFor(item.url) : undefined;
   if (item.alt) text = ERROR_TEXT["api.content.drm.alt"] || text;
-  item.error = ref ? text + " · ref " + ref : text;
+  item.error = text;
   setStatus(item, "error", "failed");
   toast(text, "err");
 }

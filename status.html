@@ -515,7 +515,7 @@
     stampEl.textContent = "";
 
     if (!base) {
-      setState("no-instance", "no API hooked up", "Add an instance address in Settings → Server and this page fills in.");
+      setState("no-instance", "no API hooked up", "Add a server address in Settings → Server and this page fills in.");
       setRow("api", "(none)");
       pruneRows();
       last = { api: "", state: "no-instance" };
@@ -576,7 +576,7 @@
       limited
         ? "This address has asked a lot in the last minute, so the server answered with a rate limit instead of a health report. That is the server being alive, not down."
         : healthy
-        ? (checkKeys.length ? "" : "This API does not report dependency checks, so this is the instance answering, not proof that downloads work.")
+        ? (checkKeys.length ? "" : "This API does not report dependency checks, so this is the server answering, not proof that downloads work.")
         : "The API answered, but " + (failing.length ? failing.join(", ") + " " + (failing.length === 1 ? "is" : "are") + " failing" : "it reports itself as degraded") + ". Downloads may still work; merges and conversions may not."
     );
 
