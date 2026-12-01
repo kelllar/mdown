@@ -88,14 +88,17 @@ type Config struct {
 // Defaults returns the configuration with no environment applied.
 func Defaults() Config {
 	return Config{
-		Version:        "mdown-2.0-go",
-		APIURL:         "http://127.0.0.1:9000/",
-		Host:           "127.0.0.1",
-		Port:           9000,
-		RequireOrigin:  true,
-		CORSOrigins:    []string{"https://mdown.cc"},
-		MaxHeight:      4320,
-		MaxDuration:    1800,
+		Version:       "mdown-2.0-go",
+		APIURL:        "http://127.0.0.1:9000/",
+		Host:          "127.0.0.1",
+		Port:          9000,
+		RequireOrigin: true,
+		CORSOrigins:   []string{"https://mdown.cc"},
+		MaxHeight:     4320,
+		// 4 hours. Twitch VODs are usually longer than 30 minutes, and the old
+		// ceiling refused nearly all of them. MIN_FREE_BYTES, not this, is what
+		// stops a long download from filling the disk.
+		MaxDuration:    14400,
 		MaxOutputBytes: 2048 * MB,
 		MaxConcurrent:  2,
 		Fragments:      8,

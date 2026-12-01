@@ -91,7 +91,7 @@ The script is written for this deployment, so two things are hard-coded for `mdo
 
 Everything else is a knob in `/etc/mdown/api.env` and `server/mdown_api/config.py` documents each
 one. The defaults are ceilings for a small box, not targets: **8K** (`MDOWN_MAX_HEIGHT=4320`),
-**30 minutes** (`MDOWN_MAX_DURATION=1800`), **2 GB** per file (`MDOWN_MAX_OUTPUT_MB=2048`),
+**4 hours** (`MDOWN_MAX_DURATION=14400`), **2 GB** per file (`MDOWN_MAX_OUTPUT_MB=2048`),
 **2 downloads at once and 6 waiting**, **500 jobs per day**, and per-address rate limits
 (30 requests a minute, 60 downloads per 5 minutes). A finished file is deleted 60 seconds after
 it is handed over, or after 15 minutes if nobody fetches it.

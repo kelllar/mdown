@@ -708,14 +708,17 @@ func ParseInfo(raw []byte, link string) (*Info, error) {
 		return nil, &EngineError{Msg: "playlist came back empty"}
 	}
 	info := &Info{
-		ID:         string(doc.ID),
-		Title:      string(doc.Title),
-		Uploader:   firstNonEmpty(string(doc.Uploader), string(doc.Channel)),
-		Thumbnail:  doc.best(),
-		Duration:   float64(doc.Duration),
-		Height:     float64(doc.Height),
-		Width:      float64(doc.Width),
-		IsLive:     bool(doc.IsLive) || bool(doc.WasLive),
+		ID:        string(doc.ID),
+		Title:     string(doc.Title),
+		Uploader:  firstNonEmpty(string(doc.Uploader), string(doc.Channel)),
+		Thumbnail: doc.best(),
+		Duration:  float64(doc.Duration),
+		Height:    float64(doc.Height),
+		Width:     float64(doc.Width),
+		// is_live only. was_live is set on every *finished* stream, so using it
+		// here made every Twitch VOD and every ended YouTube live stream answer
+		// "live streams can't be downloaded" - the one thing a VOD is not.
+		IsLive:     bool(doc.IsLive),
 		Ext:        string(doc.Ext),
 		Extractor:  firstNonEmpty(string(doc.ExtractorKey), string(doc.Extractor)),
 		WebpageURL: firstNonEmpty(string(doc.WebpageURL), link),

@@ -174,7 +174,7 @@ sudo systemctl reload caddy
 | `MDOWN_API_URL` | — | public base URL, used to build tunnel links |
 | `MDOWN_CORS_ORIGINS` | `https://mdown.cc` | comma-separated, exact origins only |
 | `MDOWN_MAX_HEIGHT` | `4320` | hard resolution cap, enforced after download |
-| `MDOWN_MAX_DURATION` | `1800` | 30 minutes, in seconds, checked before download |
+| `MDOWN_MAX_DURATION` | `14400` | 4 hours, in seconds, checked before download. Was 1800, which refused nearly every Twitch VOD |
 | `MDOWN_MAX_OUTPUT_MB` | `2048` | per-file ceiling, also handed to yt-dlp. 800 blocked 4K |
 | `MDOWN_FRAGMENTS` | `8` | parallel range requests per download. 8 measured ~40% faster than 4 on a 900 MB 4K file; 16 is slower on one vCPU |
 | `MDOWN_MAX_CONCURRENT` | `2` | simultaneous downloads |

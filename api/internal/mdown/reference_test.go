@@ -28,7 +28,7 @@ func parseInfoReference(raw []byte, link string) (*Info, error) {
 		Duration:   refNum(doc["duration"]),
 		Height:     refNum(doc["height"]),
 		Width:      refNum(doc["width"]),
-		IsLive:     refTruthy(doc["is_live"]) || refTruthy(doc["was_live"]),
+		IsLive:     refTruthy(doc["is_live"]),
 		Ext:        refS(doc["ext"]),
 		Extractor:  firstNonEmpty(refS(doc["extractor_key"]), refS(doc["extractor"])),
 		WebpageURL: firstNonEmpty(refS(doc["webpage_url"]), link),

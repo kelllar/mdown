@@ -257,3 +257,30 @@ esac
 		t.Fatalf("%v %v", list, err)
 	}
 }
+
+// A finished stream is a VOD. yt-dlp sets was_live on every ended broadcast,
+// and reading that as "live" refused every Twitch VOD and every ended YouTube
+// live stream with "live streams can't be downloaded".
+func TestFinishedStreamIsNotLive(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+		live bool
+	}{
+		{"twitch vod", `{"_type":"video","is_live":false,"was_live":true,"live_status":"was_live","duration":33514,"extractor":"twitch:vod"}`, false},
+		{"ended youtube live", `{"_type":"video","is_live":false,"was_live":true,"live_status":"was_live","duration":3600}`, false},
+		{"actually live", `{"_type":"video","is_live":true,"was_live":false,"live_status":"is_live"}`, true},
+		{"finished premiere", `{"_type":"video","is_live":null,"was_live":true,"duration":1200}`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			info, err := ParseInfo([]byte(tc.raw), "https://link")
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+			if info.IsLive != tc.live {
+				t.Fatalf("IsLive = %v, want %v", info.IsLive, tc.live)
+			}
+		})
+	}
+}

@@ -258,7 +258,9 @@ def probe(url: str, timeout: int, cache_dir: Optional[str] = None) -> Dict[str, 
         "duration": info.get("duration"),
         "height": info.get("height"),
         "width": info.get("width"),
-        "is_live": bool(info.get("is_live") or info.get("was_live")),
+        # is_live only: was_live marks a *finished* stream, which is a VOD and
+        # perfectly downloadable. Treating it as live refused every Twitch VOD.
+        "is_live": bool(info.get("is_live")),
         "ext": info.get("ext"),
         "extractor": info.get("extractor_key") or info.get("extractor"),
         "webpage_url": info.get("webpage_url") or url,

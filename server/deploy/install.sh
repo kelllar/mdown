@@ -118,7 +118,10 @@ MDOWN_TRUST_PROXY=1
 
 # media limits
 MDOWN_MAX_HEIGHT=4320
-MDOWN_MAX_DURATION=1800
+# 4 hours: Twitch VODs are routinely 2-3 hours, and at 30 minutes the service
+# refused almost every one of them. The disk guard (MIN_FREE_MB) is what keeps
+# a long download from filling the box, not this ceiling.
+MDOWN_MAX_DURATION=14400
 MDOWN_MAX_OUTPUT_MB=2048
 
 # capacity, sized for the smallest box this runs on (1 vCPU / 1 GB)
