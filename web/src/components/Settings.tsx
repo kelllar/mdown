@@ -62,7 +62,7 @@ function Select({ k, id, options }: { k: Key; id: string; options: [string, stri
 }
 
 const SECTIONS: [string, string][] = [
-  ["appearance", "appearance"], ["video", "video"], ["audio", "audio"], ["output", "files"],
+  ["appearance", "appearance"], ["video", "video"], ["audio", "audio"], ["output", "output"],
   ["privacy", "privacy"], ["advanced", "advanced"], ["instance", "server"],
 ];
 
