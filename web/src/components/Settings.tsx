@@ -411,7 +411,6 @@ export function SettingsSheet() {
       <div className="sheet-panel">
         <header className="sheet-head">
           <div>
-            <p className="sheet-tag">v2.0</p>
             <h2 id="settings-title">Settings</h2>
             <p className="sheet-sub">Stored in this browser only.</p>
           </div>
