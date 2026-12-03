@@ -126,16 +126,21 @@ export function loadSettings(): Settings {
     merged.concurrency = Number.isFinite(c) ? Math.min(5, Math.max(1, Math.round(c))) : 3;
     if (!["auto", "light", "dark"].includes(merged.theme)) merged.theme = "auto";
     if (!["ask", "download", "share", "copy"].includes(merged.savingMethod)) merged.savingMethod = "download";
-    if (!merged.schema || merged.schema < 6) merged.schema = 6;
-    // 7: audio was capped at 128 and started there, which is below what every
-    // music source ships. A saved 128 is almost certainly that old default, not
-    // a choice, so it is raised once. 96, 64 and 128 picked from the new list
-    // survive: this runs only for settings written before the list changed.
-    if (!merged.schema || merged.schema < 7) {
-      if (merged.audioBitrate === "128") merged.audioBitrate = "320";
+    // schema 7: the audio choices changed. This is gated on hadSchema, not on
+    // !merged.schema: a first-time visitor has no schema in localStorage, and
+    // rewriting their own picks on the next load was silently undoing them.
+    // Only settings actually written by an older build are migrated.
+    if (hadSchema && merged.schema < 7) {
+      // 128 was the old default, and 8 only existed as the small-file chip.
+      // Both were the build's numbers rather than a likely intention; 96, 64,
+      // 192, 256 and 320 are real choices and are left alone.
+      if (merged.audioBitrate === "128" || merged.audioBitrate === "8") merged.audioBitrate = "320";
+      // opus and ogg now produce the same file (opus in an ogg container), so
+      // the separate opus chip is gone
       if (merged.audioFormat === "opus") merged.audioFormat = "ogg";
       merged.schema = 7;
     }
+    if (!merged.schema || merged.schema < 7) merged.schema = 7;
     storage.set(SETTINGS_KEY, JSON.stringify(merged));
     return merged as Settings;
   } catch {

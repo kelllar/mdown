@@ -16,7 +16,7 @@ export const VIDEO_QUALITIES = ["4320", "2160", "1440", "1080", "720", "480", "3
  *  of the original ("source") or lossless ("flac") instead of a bigger number. */
 export const MAX_AUDIO_BITRATE = 320;
 export const AUDIO_BITRATES = ["320", "256", "192", "128", "96", "64"] as const;
-export const AUDIO_FORMATS = ["best", "mp3", "ogg", "wav", "flac", "opus"] as const;
+export const AUDIO_FORMATS = ["best", "flac", "mp3", "ogg", "wav"] as const;
 
 export type DownloadMode = "auto" | "audio" | "video" | "mute";
 export type SavingMethod = "ask" | "download" | "share" | "copy";

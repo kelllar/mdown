@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { enqueue, fitsAnalysis, handleApiError, hasUserGesture, MUSIC_LIMITS, planSaveAll } from "./queue";
-import { AUDIO_BITRATES, AUDIO_FORMATS, DEFAULT_SETTINGS } from "./constants";
-import { clampBitrate, loadSettings, storage } from "./store";
+import { AUDIO_BITRATES, AUDIO_FORMATS, DEFAULT_SETTINGS, SETTINGS_KEY } from "./constants";
+import { clampBitrate, loadSettings } from "./store";
 
 test("planSaveAll: desktop staggers, phone shares or saves the first", () => {
   expect(planSaveAll(0, true, true)).toBe("none");
@@ -67,6 +67,7 @@ test("audio defaults: 320 kb/s, not the old 128 floor", () => {
   expect(DEFAULT_SETTINGS.audioBitrate).toBe("320");
   expect(AUDIO_BITRATES).toContain("320");
   expect(AUDIO_FORMATS).toContain("flac");
+  expect(AUDIO_FORMATS).not.toContain("opus"); // the same file as ogg
   // a stored 128 from an older build must survive as a valid choice, not clamp
   expect(clampBitrate("128")).toBe("128");
   expect(clampBitrate("320")).toBe("320");
@@ -76,9 +77,10 @@ test("audio defaults: 320 kb/s, not the old 128 floor", () => {
 });
 
 /* A saved 128 is the old default, not a decision, so it is raised once. A 96
-   picked from the new list has to survive, which is what the schema gate is
-   for. */
-test("loadSettings: the old 128 default is raised, a chosen 96 is kept", () => {
+   picked from the new list has to survive, and so does anything a first-time
+   visitor picks: with no schema in storage the migration must not run at all,
+   or every reload undoes their choice. */
+test("loadSettings: old defaults are migrated, deliberate picks are not", () => {
   // Bun has no localStorage, and the storage layer swallows that on purpose,
   // so the round trip needs a stand-in to be tested at all
   const mem = new Map<string, string>();
@@ -87,11 +89,29 @@ test("loadSettings: the old 128 default is raised, a chosen 96 is kept", () => {
     setItem: (k: string, v: string) => void mem.set(k, v),
     removeItem: (k: string) => void mem.delete(k),
   };
-  const before = { ...DEFAULT_SETTINGS, audioBitrate: "128", schema: 6 };
-  storage.set("mdown.settings", JSON.stringify(before));
+  const withSchema = (o: Record<string, unknown>) =>
+    mem.set(SETTINGS_KEY, JSON.stringify({ ...DEFAULT_SETTINGS, instance: "https://api.mdown.cc", ...o }));
+
+  // an old build's default, and its data-saver chip
+  withSchema({ audioBitrate: "128", audioFormat: "ogg", schema: 6 });
+  expect(loadSettings().audioBitrate).toBe("320");
+  expect(loadSettings().audioFormat).toBe("ogg");
+
+  withSchema({ audioBitrate: "8", audioFormat: "mp3", schema: 6 });
   expect(loadSettings().audioBitrate).toBe("320");
 
-  const chosen = { ...DEFAULT_SETTINGS, audioBitrate: "96", schema: 7 };
-  storage.set("mdown.settings", JSON.stringify(chosen));
-  expect(loadSettings().audioBitrate).toBe("96");
+  // a real choice from an old build survives
+  withSchema({ audioBitrate: "64", audioFormat: "mp3", schema: 6 });
+  expect(loadSettings().audioBitrate).toBe("64");
+
+  // a current build's file is never rewritten
+  withSchema({ audioBitrate: "128", audioFormat: "ogg", schema: 7 });
+  expect(loadSettings().audioBitrate).toBe("128");
+
+  // a first-time visitor has no schema: their picks must come back untouched
+  mem.set(SETTINGS_KEY, JSON.stringify({ ...DEFAULT_SETTINGS, audioBitrate: "128", audioFormat: "ogg" }));
+  expect(loadSettings().audioBitrate).toBe("128");
+  expect(loadSettings().audioFormat).toBe("ogg");
+
+  delete (globalThis as { localStorage?: unknown }).localStorage;
 });

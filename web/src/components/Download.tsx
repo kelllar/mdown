@@ -22,7 +22,10 @@ function modeSummary(mode: string): string {
   const s = settingsStore.get();
   if (mode === "audio") {
     if (s.audioFormat === "best") return "source";
-    if (s.audioFormat === "wav") return "wav";
+    // wav and flac carry no bitrate, and ogg is capped at 256 by the encoder;
+    // saying "flac · 320k" would promise a setting that is not used
+    if (s.audioFormat === "wav" || s.audioFormat === "flac") return s.audioFormat;
+    if (s.audioFormat === "ogg") return "ogg · " + Math.min(256, Number(s.audioBitrate) || 256) + "k";
     return s.audioFormat + " · " + s.audioBitrate + "k";
   }
   const container = s.youtubeVideoContainer === "auto" ? "mp4" : s.youtubeVideoContainer;

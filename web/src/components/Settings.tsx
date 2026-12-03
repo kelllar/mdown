@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { checkInstance, formatUptime, instanceHost } from "../api";
 import { DEFAULT_SETTINGS, type Settings } from "../constants";
 import { buildBody, clearAll, effectiveMode, queueStore, audioExt } from "../queue";
-import { historyStore, instanceStore, setSetting, settingsStore, toast, uiStore, useStore } from "../store";
+import { clampBitrate, clampFormat, clampQuality, historyStore, instanceStore, setSetting, settingsStore, toast, uiStore, useStore } from "../store";
 import { IconClose, IconFile, NavIcons } from "../icons";
 import { Mark } from "./Queue";
 import { cx, normalizeInstance } from "../util";
@@ -213,6 +213,12 @@ function AdvancedPane() {
       for (const key of Object.keys(DEFAULT_SETTINGS) as Key[]) {
         if (key in parsed && typeof parsed[key] === typeof DEFAULT_SETTINGS[key]) (clean as Record<string, unknown>)[key] = parsed[key];
       }
+      // a file can come from an older build, so the choice fields are clamped
+      // the same way a stored blob is: without this an old "8" pins schema 7
+      // and leaves no chip selected while every request silently sends 320
+      clean.audioBitrate = clampBitrate(clean.audioBitrate ?? DEFAULT_SETTINGS.audioBitrate);
+      clean.audioFormat = clampFormat(clean.audioFormat ?? DEFAULT_SETTINGS.audioFormat);
+      clean.videoQuality = clampQuality(clean.videoQuality ?? DEFAULT_SETTINGS.videoQuality);
       settingsStore.set({ ...DEFAULT_SETTINGS, ...clean, schema: 7 });
       void checkInstance();
       toast("Settings imported", "ok");
@@ -320,7 +326,7 @@ function Pane({ name }: { name: string }) {
           <p className="pane-lede">What you get from an audio link.</p>
           <div className="field">
             <span className="field-label">Format</span>
-            <Seg k="audioFormat" label="Audio format" wrap options={[["best", "source"], ["flac", "flac"], ["mp3", "mp3"], ["ogg", "ogg"], ["wav", "wav"], ["opus", "opus"]]} />
+            <Seg k="audioFormat" label="Audio format" wrap options={[["best", "source"], ["flac", "flac"], ["mp3", "mp3"], ["ogg", "ogg"], ["wav", "wav"]]} />
             <p className="field-help"><b>source</b> keeps the site's own file, untouched, whatever quality that is. <b>flac</b> is re-encoded to the lossless format. The rest are re-encoded too.</p>
           </div>
           <div className="field">

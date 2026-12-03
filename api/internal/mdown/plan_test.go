@@ -1,6 +1,7 @@
 package mdown
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -61,5 +62,66 @@ func TestAudioPlanWavKeepsTheSourceRate(t *testing.T) {
 	}
 	if !strings.Contains(args, "pcm_s24le") {
 		t.Fatalf("wav should be 24-bit: %s", args)
+	}
+}
+
+// Only an already-flac stream can be copied into flac. ALAC and PCM are just
+// as lossless, but the flac muxer rejects them, so they must be encoded --
+// asking for a copy there wrote a zero-byte file.
+func TestAudioPlanFlacCopiesOnlyFlacSources(t *testing.T) {
+	cases := []struct {
+		codec, ext string
+		wantCopy   bool
+	}{
+		{"flac", "flac", true},
+		{"alac", "m4a", false},
+		{"pcm_s24le", "wav", false},
+	}
+	for _, c := range cases {
+		info := &Info{Duration: 30, Formats: []Format{
+			{URL: "https://x/y." + c.ext, Ext: c.ext, ACodec: c.codec, VCodec: "none", Protocol: "https"},
+		}}
+		o := DownloadOptions{Mode: "audio", AudioFormat: "flac"}
+		p := BuildPlan(info, &o, 4320)
+		if p == nil || p.Ext != "flac" {
+			t.Fatalf("%s: plan %+v", c.codec, p)
+		}
+		args := strings.Join(p.Args, " ")
+		gotCopy := strings.Contains(args, "-c:a copy")
+		if gotCopy != c.wantCopy {
+			t.Fatalf("%s: copy = %v, want %v (args: %s)", c.codec, gotCopy, c.wantCopy, args)
+		}
+		if !o.AudioExact {
+			t.Fatalf("%s: a lossless source should still be reported lossless", c.codec)
+		}
+	}
+}
+
+// The bitrate is interpolated into an ffmpeg argv string. Only a positive
+// number under the ceiling may reach it, whatever the JSON claimed.
+func TestAudioPlanBitrateIsBounded(t *testing.T) {
+	info := &Info{Duration: 10, Formats: []Format{
+		{URL: "https://x/y.webm", Ext: "webm", ACodec: "opus", VCodec: "none", Protocol: "https"},
+	}}
+	for _, br := range []int{0, -1, 128, 320, 321, 100000} {
+		o := DownloadOptions{Mode: "audio", AudioFormat: "mp3", AudioBitrate: br}
+		p := BuildPlan(info, &o, 4320)
+		if p == nil {
+			t.Fatalf("br %d: no plan", br)
+		}
+		// the value after -b:a is the only one that reaches the encoder
+		var got string
+		for i, a := range p.Args {
+			if a == "-b:a" && i+1 < len(p.Args) {
+				got = p.Args[i+1]
+			}
+		}
+		if got == "" {
+			t.Fatalf("br %d: no -b:a in %v", br, p.Args)
+		}
+		n, err := strconv.Atoi(strings.TrimSuffix(got, "k"))
+		if err != nil || n < 1 || n > 320 {
+			t.Fatalf("br %d produced %q, outside 1..320", br, got)
+		}
 	}
 }

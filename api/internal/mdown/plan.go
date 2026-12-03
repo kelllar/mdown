@@ -373,9 +373,16 @@ func audioPlan(info *Info, o *DownloadOptions) *Plan {
 	// is copied rather than re-encoded, so the result is the master and not a
 	// second-generation copy of it. Anything else is a real re-encode, and the
 	// options learn that so a copy is never promised as lossless.
-	lossless := format == "flac" || format == "wav"
-	o.AudioExact = lossless && losslessCodec(a.ACodec)
-	if o.AudioExact && format == "flac" {
+	//
+	// Only a stream that is already flac can be copied into flac. ALAC-in-m4a
+	// and PCM-in-wav are just as lossless, but the flac muxer refuses them
+	// ("Exactly one FLAC audio stream is required") and writes a zero-byte
+	// file, so those are encoded to flac instead: still bit-exact audio, one
+	// generation of container change.
+	losslessIn := losslessCodec(a.ACodec)
+	alreadyFlac := codecIn(a.ACodec, "flac")
+	o.AudioExact = (format == "flac" || format == "wav") && losslessIn
+	if format == "flac" && alreadyFlac {
 		return &Plan{Kind: "ffmpeg", Inputs: []Input{in},
 			Args: []string{"-map", "0:a:0", "-vn", "-sn", "-c:a", "copy", "-f", "flac"},
 			Ext:  "flac", MIME: mimeFor("flac"), Estimate: int64(sizeOf(a, d)), Exact: a.Filesize > 0, Optional: -1}
