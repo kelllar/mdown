@@ -94,6 +94,12 @@ func codecIn(codec string, prefixes ...string) bool {
 	return false
 }
 
+// losslessCodec reports a source stream that is already bit-exact: copying it
+// is the only way to keep every sample, so it beats any re-encode.
+func losslessCodec(codec string) bool {
+	return codecIn(codec, "flac", "alac", "pcm_", "wavpack", "ape", "mlp", "truehd", "tta")
+}
+
 func mp4Video(c string) bool {
 	return codecIn(c, "avc1", "avc3", "h264", "hev1", "hvc1", "hevc", "h265", "av01", "vp09", "vp9")
 }
@@ -106,7 +112,7 @@ const fragmentedMP4 = "+frag_keyframe+empty_moov+default_base_moof"
 // BuildPlan picks formats the way the disk path's yt-dlp selector would, and
 // returns nil when the job must go through the disk instead (DASH fragment
 // lists, RTMP, cover art in ogg, anything this file does not know).
-func BuildPlan(info *Info, o DownloadOptions, maxHeight int) *Plan {
+func BuildPlan(info *Info, o *DownloadOptions, maxHeight int) *Plan {
 	if len(info.Formats) == 0 || info.Duration <= 0 {
 		return nil
 	}
@@ -120,7 +126,7 @@ func BuildPlan(info *Info, o DownloadOptions, maxHeight int) *Plan {
 	case "mute":
 		return mutePlan(info, h, maxHeight)
 	}
-	return videoPlan(info, o, h, maxHeight)
+	return videoPlan(info, *o, h, maxHeight)
 }
 
 func fitsHeight(f Format, h int) bool { return f.Height > 0 && int(f.Height) <= h }
@@ -319,7 +325,7 @@ func muxerArgs(format string) []string {
 	return []string{"-f", "matroska"}
 }
 
-func audioPlan(info *Info, o DownloadOptions) *Plan {
+func audioPlan(info *Info, o *DownloadOptions) *Plan {
 	a, ok := bestAudioOnly(info.Formats)
 	if !ok {
 		// a source with no separate sound: take it from the best full file
@@ -332,13 +338,16 @@ func audioPlan(info *Info, o DownloadOptions) *Plan {
 	in := inputOf(a, d)
 	format := o.AudioFormat
 	switch format {
-	case "best", "mp3", "ogg", "opus", "wav":
+	case "best", "mp3", "ogg", "opus", "wav", "flac":
 	default:
 		format = "mp3"
 	}
 	br := o.AudioBitrate
-	if br <= 0 || br > 128 {
-		br = 128
+	if br <= 0 {
+		br = MaxAudioBitrate
+	}
+	if br > MaxAudioBitrate {
+		br = MaxAudioBitrate
 	}
 
 	if format == "best" {
@@ -360,24 +369,55 @@ func audioPlan(info *Info, o DownloadOptions) *Plan {
 		return nil
 	}
 
+	// Lossless in, lossless out: a source that already ships bit-exact audio
+	// is copied rather than re-encoded, so the result is the master and not a
+	// second-generation copy of it. Anything else is a real re-encode, and the
+	// options learn that so a copy is never promised as lossless.
+	lossless := format == "flac" || format == "wav"
+	o.AudioExact = lossless && losslessCodec(a.ACodec)
+	if o.AudioExact && format == "flac" {
+		return &Plan{Kind: "ffmpeg", Inputs: []Input{in},
+			Args: []string{"-map", "0:a:0", "-vn", "-sn", "-c:a", "copy", "-f", "flac"},
+			Ext:  "flac", MIME: mimeFor("flac"), Estimate: int64(sizeOf(a, d)), Exact: a.Filesize > 0, Optional: -1}
+	}
+
 	var codec []string
 	ext := format
 	switch format {
 	case "mp3":
 		codec = []string{"-c:a", "libmp3lame", "-b:a", fmt.Sprintf("%dk", br), "-id3v2_version", "3", "-f", "mp3"}
+	// ogg is encoded as opus, not vorbis: libvorbis cannot render 320 -- in a
+	// 44.1 kHz file that lands on its degenerate top quality setting, which
+	// spends more bits than it saves -- while opus at 256 is already
+	// transparent and still an .ogg file every player reads.
 	case "ogg":
-		codec = []string{"-c:a", "libvorbis", "-b:a", fmt.Sprintf("%dk", br), "-f", "ogg"}
+		codec = []string{"-c:a", "libopus", "-b:a", fmt.Sprintf("%dk", min(br, 256)), "-f", "ogg"}
 	case "opus":
 		codec = []string{"-c:a", "libopus", "-b:a", fmt.Sprintf("%dk", br), "-f", "ogg"}
 	case "wav":
-		codec = []string{"-c:a", "pcm_s16le", "-ar", "44100", "-ac", "2", "-f", "wav"}
+		// 24-bit, and the sample rate is kept: a 48 kHz mixdown forced to
+		// 44.1 is a resample, and for anything mastered above 44.1 it throws
+		// away the one thing wav was chosen for
+		codec = []string{"-c:a", "pcm_s24le", "-ac", "2", "-f", "wav"}
+	case "flac":
+		// lossless, at the source's own depth and rate. mp3 tops out at 320
+		// and opus is transparent well below it, so this is the only format
+		// where "more than 320" means something.
+		codec = []string{"-c:a", "flac", "-f", "flac"}
 	}
 	est := int64(float64(br) * 125 * d)
-	if format == "wav" {
-		est = int64(176400 * d)
+	switch format {
+	case "wav":
+		est = int64(264600 * d) // 24-bit 44.1 kHz stereo
+	case "flac":
+		// a real flac is about 60% of the wav it came from; better than
+		// refusing the estimate, and the row corrects itself on the first byte
+		est = int64(159000 * d)
 	}
+	// a re-encode that guesses is worse than an honest range; only the
+	// byte-for-byte proxy above can promise a size
 	p := &Plan{Kind: "ffmpeg", Inputs: []Input{in}, Ext: ext, MIME: mimeFor(ext), Estimate: est,
-		Exact: true, Optional: -1}
+		Exact: false, Optional: -1}
 	plain := append([]string{"-map", "0:a:0", "-vn", "-sn"}, codec...)
 	thumb := strings.TrimSpace(info.Thumbnail)
 	if o.AudioCovers && format == "mp3" && strings.HasPrefix(strings.ToLower(thumb), "http") {

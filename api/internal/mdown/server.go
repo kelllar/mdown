@@ -25,6 +25,12 @@ import (
 
 const maxBody = 16 * 1024
 
+// MaxAudioBitrate is the ceiling for a re-encoded audio track. 320 is the
+// highest a lossy stream can honestly claim to be transparent; anything the
+// source already ships above it is reached with audioFormat "best" (copied,
+// never re-encoded) or "flac" (lossless), not by asking for a bigger number.
+const MaxAudioBitrate = 320
+
 // Services the instance advertises, for the page's "works here" hint.
 // Reddit, Vimeo and Bandcamp are left out on purpose: they refuse requests
 // from datacenter addresses (login wall or bot challenge), so listing them
@@ -649,8 +655,8 @@ func (s *Server) instanceInfo(w http.ResponseWriter, r *http.Request) {
 		"git": map[string]string{"branch": "", "commit": ""},
 		"limits": map[string]any{
 			"maxHeight": s.cfg.MaxHeight, "maxDuration": s.cfg.MaxDuration,
-			"modes": []string{"auto", "audio", "mute"}, "audioFormats": []string{"best", "mp3", "ogg", "opus", "wav"},
-			"maxAudioBitrate": 128,
+			"modes": []string{"auto", "audio", "mute"}, "audioFormats": []string{"best", "mp3", "ogg", "opus", "wav", "flac"},
+			"maxAudioBitrate": 320,
 		},
 	}, nil)
 }
@@ -736,13 +742,13 @@ func (s *Server) options(body map[string]any) DownloadOptions {
 	}
 	af := strings.ToLower(str(body, "audioFormat"))
 	switch af {
-	case "best", "mp3", "ogg", "opus", "wav":
+	case "best", "mp3", "ogg", "opus", "wav", "flac":
 	default:
 		af = "mp3"
 	}
-	br := asInt(body["audioBitrate"], 128)
-	if br > 128 {
-		br = 128
+	br := asInt(body["audioBitrate"], 320)
+	if br > MaxAudioBitrate {
+		br = MaxAudioBitrate
 	}
 	height := asInt(body["videoQuality"], s.cfg.MaxHeight)
 	if height > s.cfg.MaxHeight {
@@ -812,9 +818,11 @@ func (s *Server) create(w http.ResponseWriter, r *http.Request) error {
 	}
 	if t.Plan != nil {
 		payload["streamed"] = true
-		// only a relay sends the source's own bytes; ffmpeg output differs
-		// from the sum of its inputs by the container's overhead
-		payload["exact"] = t.Plan.Kind == "proxy" && t.Plan.Exact
+		// a relay sends the source's own bytes, so its size is known; ffmpeg
+		// output differs from the sum of its inputs, and only a stream copy of
+		// a source that reported a size can still promise one
+		payload["exact"] = (t.Plan.Kind == "proxy" || t.Plan.Kind == "ffmpeg") && t.Plan.Exact
+		payload["lossless"] = t.Opts.AudioExact
 	}
 	s.sendJSON(w, r, 200, payload, headers)
 	return nil

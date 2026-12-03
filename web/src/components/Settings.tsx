@@ -90,7 +90,10 @@ function FilePreview() {
         <b>{isAudio ? "Audio Title - Audio Author." + audioExt() : names[s.filenameStyle] || names.basic}</b>
         <span className="fp-meta">
           {isAudio
-            ? s.audioFormat === "best" ? "source · untouched" : s.audioFormat + " · " + s.audioBitrate + " kb/s" + (s.audioCovers ? " · cover art" : "")
+            ? s.audioFormat === "best" ? "source · untouched"
+              : s.audioFormat === "flac" ? "flac · lossless"
+              : s.audioFormat === "wav" ? "wav · lossless"
+              : s.audioFormat + " · " + s.audioBitrate + " kb/s" + (s.audioCovers ? " · cover art" : "")
             : container + " · " + quality + " · " + (mute ? "no sound" : codec)}
         </span>
       </span>
@@ -282,6 +285,7 @@ function AdvancedPane() {
 
 function Pane({ name }: { name: string }) {
   const audioFormat = useStore(settingsStore, (s) => s.audioFormat);
+  const audioBitrateOff = audioFormat === "wav" || audioFormat === "best" || audioFormat === "flac";
   switch (name) {
     case "appearance":
       return (
@@ -316,14 +320,14 @@ function Pane({ name }: { name: string }) {
           <p className="pane-lede">What you get from an audio link.</p>
           <div className="field">
             <span className="field-label">Format</span>
-            <Seg k="audioFormat" label="Audio format" wrap options={[["best", "source"], ["mp3", "mp3"], ["ogg", "ogg"], ["opus", "opus"], ["wav", "wav"]]} />
-            <p className="field-help"><code>source</code> keeps the original file. The rest are re-encoded by the server.</p>
+            <Seg k="audioFormat" label="Audio format" wrap options={[["best", "source"], ["flac", "flac"], ["mp3", "mp3"], ["ogg", "ogg"], ["wav", "wav"], ["opus", "opus"]]} />
+            <p className="field-help"><b>source</b> is the original file, untouched, whatever quality the site has. <b>flac</b> is lossless. The rest are re-encoded by the server.</p>
           </div>
           <div className="field">
             <span className="field-label">Bitrate</span>
-            <Seg k="audioBitrate" label="Audio bitrate" wrap suffix="kb/s" disabled={audioFormat === "wav" || audioFormat === "best"}
-              options={[["128", "128"], ["96", "96"], ["64", "64"], ["8", "8"]]} />
-            <p className="field-help">128 is already more than most sources serve.</p>
+            <Seg k="audioBitrate" label="Audio bitrate" wrap suffix="kb/s" disabled={audioBitrateOff}
+              options={[["320", "320"], ["256", "256"], ["192", "192"], ["128", "128"], ["96", "96"], ["64", "64"]]} />
+            <p className="field-help">{audioBitrateOff ? "Not used by the format you picked: source and flac keep everything, and wav is lossless." : "320 is as high as a re-encoded track goes. ogg stops at 256, where opus is already transparent. For more than that, pick source or flac."}</p>
           </div>
           <Switch k="audioCovers" id="audio-covers" label="Cover art" help="Adds the thumbnail to mp3, ogg and opus." />
           <details className="pane-more">

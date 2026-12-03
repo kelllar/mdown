@@ -844,6 +844,8 @@ func EstimateSize(info *Info, mode string, height int, audioFormat string, bitra
 		switch audioFormat {
 		case "wav":
 			return Estimate{int64(176400 * d), nil, false}
+		case "flac":
+			return Estimate{int64(106000 * d), nil, false}
 		case "mp3", "ogg", "opus":
 			return Estimate{int64(float64(bitrate) * 125 * d), nil, false}
 		}
@@ -996,6 +998,10 @@ type DownloadOptions struct {
 	AudioBitrate int
 	AudioCovers  bool
 	SubtitleLang string
+	// AudioExact is the server's verdict on a lossless request: the source
+	// ships a bit-exact copy, so a failed copy falls back to a re-encode
+	// rather than handing over nothing at all.
+	AudioExact bool
 	// InfoJSON is a probe's raw JSON to download from instead of extracting
 	// the link again; on a failure that names no cause, the link is used
 	InfoJSON string
@@ -1046,7 +1052,7 @@ func (e *Engine) download(ctx context.Context, target []string, dest string, o D
 	if o.Mode == "audio" {
 		f := o.AudioFormat
 		switch f {
-		case "best", "mp3", "ogg", "opus", "wav":
+		case "best", "mp3", "ogg", "opus", "wav", "flac":
 		default:
 			f = "mp3"
 		}
@@ -1062,11 +1068,18 @@ func (e *Engine) download(ctx context.Context, target []string, dest string, o D
 		}
 		ytFormat := f
 		if f == "ogg" {
-			ytFormat = "vorbis" // yt-dlp's name for ogg vorbis; the file is still .ogg
+			ytFormat = "opus" // the same choice the tunnel plan makes: an .ogg file, opus inside
 		}
 		argv := append(base, "-f", "bestaudio/best", "-x", "--audio-format", ytFormat, "-o", template)
-		if f != "wav" {
-			argv = append(argv, "--audio-quality", fmt.Sprintf("%dK", o.AudioBitrate))
+		br := o.AudioBitrate
+		if br <= 0 || br > MaxAudioBitrate {
+			br = MaxAudioBitrate
+		}
+		if f == "ogg" && br > 256 {
+			br = 256 // opus is transparent well before 320
+		}
+		if f != "wav" && f != "flac" {
+			argv = append(argv, "--audio-quality", fmt.Sprintf("%dK", br))
 		}
 		if o.AudioCovers && (f == "mp3" || f == "ogg" || f == "opus") {
 			argv = append(argv, "--embed-thumbnail", "--convert-thumbnails", "jpg")

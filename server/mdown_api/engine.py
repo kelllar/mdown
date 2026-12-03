@@ -313,6 +313,9 @@ def estimate(info: Dict[str, Any], *, mode: str, height: int,
     if mode == "audio":
         if audio_format == "wav":
             return {"bytes": int(176400 * duration), "height": None, "exact": True}
+        if audio_format == "flac":
+            # a real flac is about 60% of the wav it came from
+            return {"bytes": int(106000 * duration), "height": None, "exact": True}
         if audio_format in ("mp3", "ogg", "opus"):
             return {"bytes": int(audio_bitrate * 125 * duration), "height": None, "exact": True}
         audios = [f for f in formats if _has(f.get("acodec")) and not _has(f.get("vcodec"))]
@@ -463,7 +466,7 @@ def download(
     base = _common(url, cache_dir, max_bytes, fragments, cookies, extra_args)
 
     if mode == "audio":
-        fmt = audio_format if audio_format in ("best", "mp3", "ogg", "opus", "wav") else "mp3"
+        fmt = audio_format if audio_format in ("best", "mp3", "ogg", "opus", "wav", "flac") else "mp3"
 
         # "best" is the untouched source stream: no ffmpeg, no re-encode,
         # whatever container the service served (m4a, webm/opus, mp3).
@@ -480,8 +483,11 @@ def download(
             "--audio-format", fmt,
             "-o", template,
         ]
-        if fmt != "wav":
-            cmd += ["--audio-quality", "%dK" % audio_bitrate]
+        bitrate = max(1, min(int(audio_bitrate), 320))
+        if fmt == "ogg":
+            bitrate = min(bitrate, 256)  # opus is transparent well before 320
+        if fmt not in ("wav", "flac"):
+            cmd += ["--audio-quality", "%dK" % bitrate]
         # cover art needs a container that can carry it; the untouched source
         # stream is deliberately left alone
         if audio_covers and fmt in ("mp3", "ogg", "opus"):

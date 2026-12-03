@@ -12,8 +12,11 @@ export const HISTORY_LIMIT = 8;
 export const DEFAULT_INSTANCE = "https://api.mdown.cc";
 
 export const VIDEO_QUALITIES = ["4320", "2160", "1440", "1080", "720", "480", "360", "240", "144"] as const;
-export const AUDIO_BITRATES = ["128", "96", "64", "8"] as const;
-export const AUDIO_FORMATS = ["best", "mp3", "ogg", "wav", "opus"] as const;
+/** the highest a re-encoded track goes. Above this the source asks for a copy
+ *  of the original ("source") or lossless ("flac") instead of a bigger number. */
+export const MAX_AUDIO_BITRATE = 320;
+export const AUDIO_BITRATES = ["320", "256", "192", "128", "96", "64"] as const;
+export const AUDIO_FORMATS = ["best", "mp3", "ogg", "wav", "flac", "opus"] as const;
 
 export type DownloadMode = "auto" | "audio" | "video" | "mute";
 export type SavingMethod = "ask" | "download" | "share" | "copy";
@@ -53,8 +56,8 @@ export const DEFAULT_SETTINGS: Settings = {
   downloadMode: "auto",
   muteVideo: false,
   videoQuality: "1080",
-  audioFormat: "mp3",
-  audioBitrate: "128",
+  audioFormat: "best",
+  audioBitrate: "320",
   audioCovers: true,
   filenameStyle: "basic",
   disableMetadata: false,

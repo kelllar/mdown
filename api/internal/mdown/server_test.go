@@ -40,7 +40,7 @@ func ytInfo() *Info {
 }
 
 func TestPlanVideoPrefersH264AtTheCap(t *testing.T) {
-	p := BuildPlan(ytInfo(), DownloadOptions{Mode: "auto", Height: 1080}, 4320)
+	p := BuildPlan(ytInfo(), &DownloadOptions{Mode: "auto", Height: 1080}, 4320)
 	if p == nil || p.Kind != "ffmpeg" || p.Ext != "mp4" {
 		t.Fatalf("plan %+v", p)
 	}
@@ -53,7 +53,7 @@ func TestPlanVideoPrefersH264AtTheCap(t *testing.T) {
 }
 
 func TestPlanVideoAboveH264TakesTheSharperCodec(t *testing.T) {
-	p := BuildPlan(ytInfo(), DownloadOptions{Mode: "auto", Height: 2160}, 4320)
+	p := BuildPlan(ytInfo(), &DownloadOptions{Mode: "auto", Height: 2160}, 4320)
 	if p == nil || !strings.HasSuffix(p.Inputs[0].URL, "/313") || !strings.HasSuffix(p.Inputs[1].URL, "/251") {
 		t.Fatalf("plan %+v", p)
 	}
@@ -63,14 +63,14 @@ func TestPlanVideoAboveH264TakesTheSharperCodec(t *testing.T) {
 }
 
 func TestPlanRespectsServerCap(t *testing.T) {
-	p := BuildPlan(ytInfo(), DownloadOptions{Mode: "auto", Height: 4320}, 720)
+	p := BuildPlan(ytInfo(), &DownloadOptions{Mode: "auto", Height: 4320}, 720)
 	if p == nil || !strings.HasSuffix(p.Inputs[0].URL, "/136") {
 		t.Fatalf("plan %+v", p.Inputs)
 	}
 }
 
 func TestPlanSubtitlesAreOptional(t *testing.T) {
-	p := BuildPlan(ytInfo(), DownloadOptions{Mode: "auto", Height: 1080, SubtitleLang: "en"}, 4320)
+	p := BuildPlan(ytInfo(), &DownloadOptions{Mode: "auto", Height: 1080, SubtitleLang: "en"}, 4320)
 	if p == nil || len(p.Inputs) != 3 || p.Optional != 2 || len(p.NoOptional) == 0 {
 		t.Fatalf("plan %+v", p)
 	}
@@ -80,15 +80,15 @@ func TestPlanSubtitlesAreOptional(t *testing.T) {
 }
 
 func TestPlanAudio(t *testing.T) {
-	best := BuildPlan(ytInfo(), DownloadOptions{Mode: "audio", AudioFormat: "best"}, 4320)
+	best := BuildPlan(ytInfo(), &DownloadOptions{Mode: "audio", AudioFormat: "best"}, 4320)
 	if best == nil || best.Kind != "proxy" || best.Ext != "webm" {
 		t.Fatalf("best audio %+v", best)
 	}
-	mp3 := BuildPlan(ytInfo(), DownloadOptions{Mode: "audio", AudioFormat: "mp3", AudioBitrate: 96}, 4320)
+	mp3 := BuildPlan(ytInfo(), &DownloadOptions{Mode: "audio", AudioFormat: "mp3", AudioBitrate: 96}, 4320)
 	if mp3 == nil || mp3.Ext != "mp3" || mp3.Estimate != 96*125*60 || !strings.Contains(strings.Join(mp3.Args, " "), "96k") {
 		t.Fatalf("mp3 %+v", mp3)
 	}
-	if BuildPlan(ytInfo(), DownloadOptions{Mode: "audio", AudioFormat: "opus", AudioCovers: true}, 4320) != nil {
+	if BuildPlan(ytInfo(), &DownloadOptions{Mode: "audio", AudioFormat: "opus", AudioCovers: true}, 4320) != nil {
 		t.Fatal("opus with a cover goes through the disk")
 	}
 }
@@ -98,23 +98,23 @@ func TestPlanNeverForcesAdtsFilter(t *testing.T) {
 	// aac_adtstoasc on them corrupted every frame of the "original audio" file
 	info := &Info{Title: "t", Duration: 60, Formats: []Format{{FormatID: "hls_aac_96k", Ext: "m4a", VCodec: "none",
 		ACodec: "mp4a.40.2", URL: "https://cf-hls.example/x.m3u8", Protocol: "m3u8_native"}}}
-	if p := BuildPlan(info, DownloadOptions{Mode: "audio", AudioFormat: "mp3"}, 4320); p == nil ||
+	if p := BuildPlan(info, &DownloadOptions{Mode: "audio", AudioFormat: "mp3"}, 4320); p == nil ||
 		strings.Contains(strings.Join(p.Args, " "), "adtstoasc") {
 		t.Fatalf("mp3 from HLS should stream as a re-encode: %+v", p)
 	}
 	// a stream copy of HLS into a piped mp4 decodes as noise: the disk path takes it
-	if p := BuildPlan(info, DownloadOptions{Mode: "audio", AudioFormat: "best"}, 4320); p != nil {
+	if p := BuildPlan(info, &DownloadOptions{Mode: "audio", AudioFormat: "best"}, 4320); p != nil {
 		t.Fatalf("original audio from HLS must not stream: %+v", p)
 	}
 	hlsVideo := &Info{Title: "t", Duration: 60, Formats: []Format{{FormatID: "hls-720", Ext: "mp4", VCodec: "avc1",
 		ACodec: "mp4a.40.2", Height: 720, URL: "https://x.example/v.m3u8", Protocol: "m3u8_native"}}}
-	if p := BuildPlan(hlsVideo, DownloadOptions{Mode: "auto", Height: 1080}, 4320); p != nil {
+	if p := BuildPlan(hlsVideo, &DownloadOptions{Mode: "auto", Height: 1080}, 4320); p != nil {
 		t.Fatalf("an HLS video copy must not stream: %+v", p)
 	}
 }
 
 func TestPlanMute(t *testing.T) {
-	p := BuildPlan(ytInfo(), DownloadOptions{Mode: "mute", Height: 1080}, 4320)
+	p := BuildPlan(ytInfo(), &DownloadOptions{Mode: "mute", Height: 1080}, 4320)
 	if p == nil || p.Kind != "proxy" || !strings.HasSuffix(p.Inputs[0].URL, "/248") {
 		t.Fatalf("mute %+v", p)
 	}
@@ -125,7 +125,7 @@ func TestPlanRefusesFragmentLists(t *testing.T) {
 	for i := range info.Formats {
 		info.Formats[i].HasFragments = true
 	}
-	if BuildPlan(info, DownloadOptions{Mode: "auto", Height: 1080}, 4320) != nil {
+	if BuildPlan(info, &DownloadOptions{Mode: "auto", Height: 1080}, 4320) != nil {
 		t.Fatal("fragment lists cannot stream")
 	}
 }

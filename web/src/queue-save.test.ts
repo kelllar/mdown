@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { enqueue, fitsAnalysis, handleApiError, hasUserGesture, MUSIC_LIMITS, planSaveAll } from "./queue";
+import { AUDIO_BITRATES, AUDIO_FORMATS, DEFAULT_SETTINGS } from "./constants";
+import { clampBitrate } from "./store";
 
 test("planSaveAll: desktop staggers, phone shares or saves the first", () => {
   expect(planSaveAll(0, true, true)).toBe("none");
@@ -54,4 +56,21 @@ test("handleApiError: plain wording, ref kept out of the sentence", () => {
   handleApiError(item, "api.url.unsupported", undefined, undefined);
   expect(item.error).not.toMatch(/instance/i);
   expect(item.error).toBe("This server doesn't handle that service.");
+});
+
+/* Audio quality started at 128 kb/s — rejected by yt-dlp's own ladder and the
+   ceiling on the server — so every music download was re-encoded down before
+   the file was handed over. These are the numbers that decide what a beat
+   sounds like, so they are pinned. */
+test("audio defaults: the best the source has, not a re-encode at 128", () => {
+  expect(DEFAULT_SETTINGS.audioFormat).toBe("best");
+  expect(DEFAULT_SETTINGS.audioBitrate).toBe("320");
+  expect(AUDIO_BITRATES).toContain("320");
+  expect(AUDIO_FORMATS).toContain("flac");
+  // a stored 128 from an older build must survive as a valid choice, not clamp
+  expect(clampBitrate("128")).toBe("128");
+  expect(clampBitrate("320")).toBe("320");
+  // anything unknown falls back to the ceiling rather than the floor
+  expect(clampBitrate("8")).toBe("320");
+  expect(clampBitrate(undefined)).toBe("320");
 });

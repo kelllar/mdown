@@ -98,6 +98,7 @@ CONTENT_TYPES = {
     "m4a": "audio/mp4",
     "aac": "audio/aac",
     "ogg": "audio/ogg",
+    "flac": "audio/flac",
     "opus": "audio/ogg",
     "wav": "audio/wav",
     "flac": "audio/flac",
@@ -424,8 +425,8 @@ class Handler(BaseHTTPRequestHandler):
                 "maxHeight": self.config.max_height,
                 "maxDuration": self.config.max_duration,
                 "modes": ["auto", "audio", "mute"],
-                "audioFormats": ["best", "mp3", "ogg", "opus", "wav"],
-                "maxAudioBitrate": 128,
+                "audioFormats": ["best", "mp3", "ogg", "opus", "wav", "flac"],
+                "maxAudioBitrate": 320,
             },
         }
         self._json(200, payload)
@@ -782,9 +783,9 @@ class Handler(BaseHTTPRequestHandler):
 
         height = _as_int(body.get("videoQuality"), self.config.max_height)
         audio_format = str(body.get("audioFormat") or "mp3").strip().lower()
-        if audio_format not in ("best", "mp3", "ogg", "opus", "wav"):
+        if audio_format not in ("best", "mp3", "ogg", "opus", "wav", "flac"):
             audio_format = "mp3"
-        bitrate = min(_as_int(body.get("audioBitrate"), 128), 128)
+        bitrate = min(_as_int(body.get("audioBitrate"), 320), 320)
 
         audio_covers = bool(body.get("audioCovers"))
         subtitle_lang = str(body.get("subtitleLang") or "").strip().lower()
@@ -910,9 +911,9 @@ class Handler(BaseHTTPRequestHandler):
             mode = "auto"
         height = _as_int(body.get("videoQuality"), self.config.max_height)
         audio_format = str(body.get("audioFormat") or "mp3").strip().lower()
-        if audio_format not in ("best", "mp3", "ogg", "opus", "wav"):
+        if audio_format not in ("best", "mp3", "ogg", "opus", "wav", "flac"):
             audio_format = "mp3"
-        bitrate = min(_as_int(body.get("audioBitrate"), 128), 128)
+        bitrate = min(_as_int(body.get("audioBitrate"), 320), 320)
 
         cache = os.path.join(self.config.work_dir, ".cache")
         info = engine.probe(safe_url, self.config.probe_timeout, cache)

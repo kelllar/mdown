@@ -259,7 +259,7 @@ class JobManager:
                 mode=mode,
                 height=min(int(height), config.max_height),
                 audio_format=audio_format,
-                audio_bitrate=min(int(audio_bitrate), 128),
+                audio_bitrate=min(int(audio_bitrate), 320),
                 dest_dir=destination,
                 timeout=config.job_timeout,
                 max_bytes=config.max_output_bytes,

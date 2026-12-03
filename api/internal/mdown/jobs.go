@@ -231,7 +231,7 @@ func (j *Jobs) Create(ctx context.Context, link string, o DownloadOptions) (*Tun
 	}
 
 	if j.cfg.Streaming {
-		if plan := BuildPlan(info, o, j.cfg.MaxHeight); plan != nil {
+		if plan := BuildPlan(info, &o, j.cfg.MaxHeight); plan != nil {
 			if plan.Estimate > j.cfg.MaxOutputBytes && plan.Exact {
 				return nil, ErrContentTooLarge()
 			}

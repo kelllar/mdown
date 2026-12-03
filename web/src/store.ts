@@ -83,7 +83,7 @@ const clampIn = <T extends readonly string[]>(list: T, value: unknown, fallback:
   list.includes(String(value) as T[number]) ? String(value) : fallback;
 
 export const clampQuality = (v: unknown) => clampIn(VIDEO_QUALITIES, v, "1080");
-export const clampBitrate = (v: unknown) => clampIn(AUDIO_BITRATES, v, "128");
+export const clampBitrate = (v: unknown) => clampIn(AUDIO_BITRATES, v, "320");
 export const clampFormat = (v: unknown) => clampIn(AUDIO_FORMATS, v, "mp3");
 
 /** read settings, running the same schema steps the old page ran */
