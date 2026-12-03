@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { enqueue, fitsAnalysis, handleApiError, hasUserGesture, MUSIC_LIMITS, planSaveAll } from "./queue";
 import { AUDIO_BITRATES, AUDIO_FORMATS, DEFAULT_SETTINGS } from "./constants";
-import { clampBitrate } from "./store";
+import { clampBitrate, loadSettings, storage } from "./store";
 
 test("planSaveAll: desktop staggers, phone shares or saves the first", () => {
   expect(planSaveAll(0, true, true)).toBe("none");
@@ -62,8 +62,8 @@ test("handleApiError: plain wording, ref kept out of the sentence", () => {
    ceiling on the server — so every music download was re-encoded down before
    the file was handed over. These are the numbers that decide what a beat
    sounds like, so they are pinned. */
-test("audio defaults: the best the source has, not a re-encode at 128", () => {
-  expect(DEFAULT_SETTINGS.audioFormat).toBe("best");
+test("audio defaults: 320 kb/s, not the old 128 floor", () => {
+  expect(DEFAULT_SETTINGS.audioFormat).toBe("mp3");
   expect(DEFAULT_SETTINGS.audioBitrate).toBe("320");
   expect(AUDIO_BITRATES).toContain("320");
   expect(AUDIO_FORMATS).toContain("flac");
@@ -73,4 +73,25 @@ test("audio defaults: the best the source has, not a re-encode at 128", () => {
   // anything unknown falls back to the ceiling rather than the floor
   expect(clampBitrate("8")).toBe("320");
   expect(clampBitrate(undefined)).toBe("320");
+});
+
+/* A saved 128 is the old default, not a decision, so it is raised once. A 96
+   picked from the new list has to survive, which is what the schema gate is
+   for. */
+test("loadSettings: the old 128 default is raised, a chosen 96 is kept", () => {
+  // Bun has no localStorage, and the storage layer swallows that on purpose,
+  // so the round trip needs a stand-in to be tested at all
+  const mem = new Map<string, string>();
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => void mem.set(k, v),
+    removeItem: (k: string) => void mem.delete(k),
+  };
+  const before = { ...DEFAULT_SETTINGS, audioBitrate: "128", schema: 6 };
+  storage.set("mdown.settings", JSON.stringify(before));
+  expect(loadSettings().audioBitrate).toBe("320");
+
+  const chosen = { ...DEFAULT_SETTINGS, audioBitrate: "96", schema: 7 };
+  storage.set("mdown.settings", JSON.stringify(chosen));
+  expect(loadSettings().audioBitrate).toBe("96");
 });

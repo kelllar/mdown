@@ -213,7 +213,7 @@ function AdvancedPane() {
       for (const key of Object.keys(DEFAULT_SETTINGS) as Key[]) {
         if (key in parsed && typeof parsed[key] === typeof DEFAULT_SETTINGS[key]) (clean as Record<string, unknown>)[key] = parsed[key];
       }
-      settingsStore.set({ ...DEFAULT_SETTINGS, ...clean, schema: 6 });
+      settingsStore.set({ ...DEFAULT_SETTINGS, ...clean, schema: 7 });
       void checkInstance();
       toast("Settings imported", "ok");
     } catch {
@@ -244,7 +244,7 @@ function AdvancedPane() {
           <button type="button" className="ghost-btn danger" onClick={() => {
             if (!armed) return setArmed(true);
             setArmed(false);
-            settingsStore.set({ ...DEFAULT_SETTINGS, instance: DEFAULT_SETTINGS.instance || "https://api.mdown.cc", theme: settingsStore.get().theme, schema: 6 });
+            settingsStore.set({ ...DEFAULT_SETTINGS, instance: DEFAULT_SETTINGS.instance || "https://api.mdown.cc", theme: settingsStore.get().theme, schema: 7 });
             void checkInstance();
             toast("Settings reset", "ok");
           }}>{armed ? "press again to reset" : "reset all"}</button>
@@ -321,13 +321,13 @@ function Pane({ name }: { name: string }) {
           <div className="field">
             <span className="field-label">Format</span>
             <Seg k="audioFormat" label="Audio format" wrap options={[["best", "source"], ["flac", "flac"], ["mp3", "mp3"], ["ogg", "ogg"], ["wav", "wav"], ["opus", "opus"]]} />
-            <p className="field-help"><b>source</b> is the original file, untouched, whatever quality the site has. <b>flac</b> is lossless. The rest are re-encoded by the server.</p>
+            <p className="field-help"><b>source</b> keeps the site's own file, untouched, whatever quality that is. <b>flac</b> is re-encoded to the lossless format. The rest are re-encoded too.</p>
           </div>
           <div className="field">
             <span className="field-label">Bitrate</span>
             <Seg k="audioBitrate" label="Audio bitrate" wrap suffix="kb/s" disabled={audioBitrateOff}
               options={[["320", "320"], ["256", "256"], ["192", "192"], ["128", "128"], ["96", "96"], ["64", "64"]]} />
-            <p className="field-help">{audioBitrateOff ? "Not used by the format you picked: source and flac keep everything, and wav is lossless." : "320 is as high as a re-encoded track goes. ogg stops at 256, where opus is already transparent. For more than that, pick source or flac."}</p>
+            <p className="field-help">{audioBitrateOff ? "Not used by the format you picked: wav and flac carry everything, and source is not re-encoded at all." : "320 is the highest a re-encoded track goes. ogg stops at 256, where opus is already transparent. A source that has less than this cannot be improved by asking for more."}</p>
           </div>
           <Switch k="audioCovers" id="audio-covers" label="Cover art" help="Adds the thumbnail to mp3, ogg and opus." />
           <details className="pane-more">

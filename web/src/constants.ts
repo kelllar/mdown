@@ -56,7 +56,7 @@ export const DEFAULT_SETTINGS: Settings = {
   downloadMode: "auto",
   muteVideo: false,
   videoQuality: "1080",
-  audioFormat: "best",
+  audioFormat: "mp3",
   audioBitrate: "320",
   audioCovers: true,
   filenameStyle: "basic",

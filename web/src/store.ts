@@ -127,6 +127,15 @@ export function loadSettings(): Settings {
     if (!["auto", "light", "dark"].includes(merged.theme)) merged.theme = "auto";
     if (!["ask", "download", "share", "copy"].includes(merged.savingMethod)) merged.savingMethod = "download";
     if (!merged.schema || merged.schema < 6) merged.schema = 6;
+    // 7: audio was capped at 128 and started there, which is below what every
+    // music source ships. A saved 128 is almost certainly that old default, not
+    // a choice, so it is raised once. 96, 64 and 128 picked from the new list
+    // survive: this runs only for settings written before the list changed.
+    if (!merged.schema || merged.schema < 7) {
+      if (merged.audioBitrate === "128") merged.audioBitrate = "320";
+      if (merged.audioFormat === "opus") merged.audioFormat = "ogg";
+      merged.schema = 7;
+    }
     storage.set(SETTINGS_KEY, JSON.stringify(merged));
     return merged as Settings;
   } catch {
