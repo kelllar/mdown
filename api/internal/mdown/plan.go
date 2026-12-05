@@ -338,7 +338,12 @@ func audioPlan(info *Info, o *DownloadOptions) *Plan {
 	in := inputOf(a, d)
 	format := o.AudioFormat
 	switch format {
-	case "best", "mp3", "ogg", "opus", "wav", "flac":
+	case "best", "mp3", "ogg", "wav", "flac":
+	case "opus":
+		// opus was a second chip for the same file as ogg. It is no longer
+		// advertised, but a client that still sends it must get opus, not a
+		// silent re-encode to mp3.
+		format = "ogg"
 	default:
 		format = "mp3"
 	}
@@ -364,7 +369,7 @@ func audioPlan(info *Info, o *DownloadOptions) *Plan {
 			Ext:  ext, MIME: mimeFor(ext), Estimate: int64(sizeOf(a, d)), Optional: -1}
 	}
 
-	if o.AudioCovers && (format == "ogg" || format == "opus") {
+	if o.AudioCovers && format == "ogg" {
 		// cover art in ogg needs a base64 picture block: yt-dlp does that well
 		return nil
 	}
@@ -399,8 +404,6 @@ func audioPlan(info *Info, o *DownloadOptions) *Plan {
 	// transparent and still an .ogg file every player reads.
 	case "ogg":
 		codec = []string{"-c:a", "libopus", "-b:a", fmt.Sprintf("%dk", min(br, 256)), "-f", "ogg"}
-	case "opus":
-		codec = []string{"-c:a", "libopus", "-b:a", fmt.Sprintf("%dk", br), "-f", "ogg"}
 	case "wav":
 		// 24-bit, and the sample rate is kept: a 48 kHz mixdown forced to
 		// 44.1 is a resample, and for anything mastered above 44.1 it throws

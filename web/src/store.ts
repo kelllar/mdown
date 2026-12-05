@@ -84,7 +84,10 @@ const clampIn = <T extends readonly string[]>(list: T, value: unknown, fallback:
 
 export const clampQuality = (v: unknown) => clampIn(VIDEO_QUALITIES, v, "1080");
 export const clampBitrate = (v: unknown) => clampIn(AUDIO_BITRATES, v, "320");
-export const clampFormat = (v: unknown) => clampIn(AUDIO_FORMATS, v, "mp3");
+/** "opus" was a second chip for the same file as ogg (opus in an ogg
+ *  container). It is gone; a stored or imported "opus" maps to what it always
+ *  produced rather than falling through to the mp3 default. */
+export const clampFormat = (v: unknown) => (String(v) === "opus" ? "ogg" : clampIn(AUDIO_FORMATS, v, "mp3"));
 
 /** read settings, running the same schema steps the old page ran */
 export function loadSettings(): Settings {

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { enqueue, fitsAnalysis, handleApiError, hasUserGesture, MUSIC_LIMITS, planSaveAll } from "./queue";
 import { AUDIO_BITRATES, AUDIO_FORMATS, DEFAULT_SETTINGS, SETTINGS_KEY } from "./constants";
-import { clampBitrate, loadSettings } from "./store";
+import { clampBitrate, clampFormat, loadSettings } from "./store";
 
 test("planSaveAll: desktop staggers, phone shares or saves the first", () => {
   expect(planSaveAll(0, true, true)).toBe("none");
@@ -103,6 +103,10 @@ test("loadSettings: old defaults are migrated, deliberate picks are not", () => 
   // a real choice from an old build survives
   withSchema({ audioBitrate: "64", audioFormat: "mp3", schema: 6 });
   expect(loadSettings().audioBitrate).toBe("64");
+
+  // a legacy opus means the file it always produced, not the mp3 fallback
+  expect(clampFormat("opus")).toBe("ogg");
+  expect(clampFormat("nonsense")).toBe("mp3");
 
   // a current build's file is never rewritten
   withSchema({ audioBitrate: "128", audioFormat: "ogg", schema: 7 });

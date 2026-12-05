@@ -425,7 +425,7 @@ class Handler(BaseHTTPRequestHandler):
                 "maxHeight": self.config.max_height,
                 "maxDuration": self.config.max_duration,
                 "modes": ["auto", "audio", "mute"],
-                "audioFormats": ["best", "mp3", "ogg", "opus", "wav", "flac"],
+                "audioFormats": ["best", "mp3", "ogg", "wav", "flac"],
                 "maxAudioBitrate": 320,
             },
         }
@@ -783,7 +783,7 @@ class Handler(BaseHTTPRequestHandler):
 
         height = _as_int(body.get("videoQuality"), self.config.max_height)
         audio_format = str(body.get("audioFormat") or "mp3").strip().lower()
-        if audio_format not in ("best", "mp3", "ogg", "opus", "wav", "flac"):
+        if audio_format not in ("best", "mp3", "ogg", "wav", "flac"):
             audio_format = "mp3"
         bitrate = min(_as_int(body.get("audioBitrate"), 320), 320)
 
@@ -911,7 +911,7 @@ class Handler(BaseHTTPRequestHandler):
             mode = "auto"
         height = _as_int(body.get("videoQuality"), self.config.max_height)
         audio_format = str(body.get("audioFormat") or "mp3").strip().lower()
-        if audio_format not in ("best", "mp3", "ogg", "opus", "wav", "flac"):
+        if audio_format not in ("best", "mp3", "ogg", "wav", "flac"):
             audio_format = "mp3"
         bitrate = min(_as_int(body.get("audioBitrate"), 320), 320)
 

@@ -129,8 +129,9 @@ class JobManagerTest(unittest.TestCase):
 
     def test_clamps_bitrate(self):
         self.fake.media["has_video"] = False
-        self.make(mode="audio", audio_bitrate=320)
-        self.assertEqual(self.fake.calls[-1]["audio_bitrate"], 128)
+        # the ceiling is 320 now: anything above it is clamped down to it
+        self.make(mode="audio", audio_bitrate=999)
+        self.assertEqual(self.fake.calls[-1]["audio_bitrate"], 320)
 
     def test_rejects_oversized_output(self):
         self.fake.bytes = 4096

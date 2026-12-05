@@ -1052,7 +1052,7 @@ func (e *Engine) download(ctx context.Context, target []string, dest string, o D
 	if o.Mode == "audio" {
 		f := o.AudioFormat
 		switch f {
-		case "best", "mp3", "ogg", "opus", "wav", "flac":
+		case "best", "mp3", "ogg", "wav", "flac":
 		default:
 			f = "mp3"
 		}

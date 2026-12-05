@@ -125,3 +125,62 @@ func TestAudioPlanBitrateIsBounded(t *testing.T) {
 		}
 	}
 }
+
+// The lossless verdict is set on the options by BuildPlan and read back out of
+// Tunnel.Opts by the response. If anything in that chain copies the struct
+// early, "lossless" silently becomes false for a source that was a real copy.
+func TestTunnelKeepsTheLosslessVerdict(t *testing.T) {
+	info := &Info{Duration: 30, Formats: []Format{
+		{URL: "https://x/y.flac", Ext: "flac", ACodec: "flac", VCodec: "none", Protocol: "https", Filesize: 300000},
+	}}
+	o := DownloadOptions{Mode: "audio", AudioFormat: "flac"}
+	plan := BuildPlan(info, &o, 4320)
+	if plan == nil {
+		t.Fatal("no plan")
+	}
+	// exactly how jobs.go stores it
+	tunnel := &Tunnel{Opts: o, Plan: plan}
+	if !tunnel.Opts.AudioExact {
+		t.Fatal("the flac source's lossless verdict was lost on the way to the tunnel")
+	}
+}
+
+// "opus" is no longer advertised, but an older client that still sends it must
+// get opus in an ogg, not a silent re-encode to mp3.
+func TestAudioPlanLegacyOpusStillMeansOpus(t *testing.T) {
+	info := &Info{Duration: 30, Formats: []Format{
+		{URL: "https://x/y.webm", Ext: "webm", ACodec: "opus", VCodec: "none", Protocol: "https"},
+	}}
+	o := DownloadOptions{Mode: "audio", AudioFormat: "opus", AudioBitrate: 320}
+	p := BuildPlan(info, &o, 4320)
+	if p == nil {
+		t.Fatal("no plan for a legacy opus request")
+	}
+	args := strings.Join(p.Args, " ")
+	if strings.Contains(args, "libmp3lame") {
+		t.Fatalf("a legacy opus request was silently turned into mp3: %s", args)
+	}
+	if !strings.Contains(args, "libopus") || p.Ext != "ogg" {
+		t.Fatalf("want opus in ogg, got ext=%s args=%s", p.Ext, args)
+	}
+	if !strings.Contains(args, "256k") {
+		t.Fatalf("opus should be capped at 256: %s", args)
+	}
+}
+
+// The request normaliser is where audioFormat is decided: everything downstream
+// reads DownloadOptions.AudioFormat, so a legacy "opus" has to survive here or
+// the plan-level handling never runs. This is the bug that shipped in between.
+func TestOptionsKeepsLegacyOpusAsOgg(t *testing.T) {
+	s := &Server{cfg: &Config{MaxHeight: 4320}}
+	o := s.options(map[string]any{"downloadMode": "audio", "audioFormat": "opus"})
+	if o.AudioFormat != "ogg" {
+		t.Fatalf("legacy opus became %q at the request layer", o.AudioFormat)
+	}
+	if got := s.options(map[string]any{"audioFormat": "nonsense"}).AudioFormat; got != "mp3" {
+		t.Fatalf("an unknown format should fall back to mp3, got %q", got)
+	}
+	if got := s.options(map[string]any{"audioFormat": "flac"}).AudioFormat; got != "flac" {
+		t.Fatalf("flac should pass through, got %q", got)
+	}
+}

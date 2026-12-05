@@ -655,7 +655,7 @@ func (s *Server) instanceInfo(w http.ResponseWriter, r *http.Request) {
 		"git": map[string]string{"branch": "", "commit": ""},
 		"limits": map[string]any{
 			"maxHeight": s.cfg.MaxHeight, "maxDuration": s.cfg.MaxDuration,
-			"modes": []string{"auto", "audio", "mute"}, "audioFormats": []string{"best", "mp3", "ogg", "opus", "wav", "flac"},
+			"modes": []string{"auto", "audio", "mute"}, "audioFormats": []string{"best", "mp3", "ogg", "wav", "flac"},
 			"maxAudioBitrate": 320,
 		},
 	}, nil)
@@ -742,7 +742,13 @@ func (s *Server) options(body map[string]any) DownloadOptions {
 	}
 	af := strings.ToLower(str(body, "audioFormat"))
 	switch af {
-	case "best", "mp3", "ogg", "opus", "wav", "flac":
+	case "best", "mp3", "ogg", "wav", "flac":
+	case "opus":
+		// no longer advertised, but an older client still sends it: it always
+		// meant opus in an ogg container, so keep that instead of degrading to
+		// mp3. Mapping it here matters because everything downstream reads
+		// AudioFormat, and this is the only place the request is normalised.
+		af = "ogg"
 	default:
 		af = "mp3"
 	}
